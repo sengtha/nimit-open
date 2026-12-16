@@ -1,0 +1,44 @@
+# Nimit viewer (open source, Apache-2.0)
+
+Walk into a Nimit building **together**: on a phone, a computer or a VR headset, from one link. Sit at a seat, see
+each other, raise a hand, chat; the host puts slides or videos on the building's screens. **Your brand, your server,
+your users' data**: Nimit never sees it.
+
+Plain HTML + three.js (from the jsDelivr CDN, pinned), no build step. Host it anywhere static files go (Cloudflare,
+Netlify, GitHub Pages, your school's server); the reference server in [`../server`](../server) serves it for you.
+
+## Make it yours: `config.json`
+```json
+{
+ "brand": {"name": "Sunrise Academy", "tagline": "Learn together, anywhere.", "logo": "logo.png",
+           "primary": "#2f6fdf", "background": "#0f1420", "font": "Inter", "font_css": "https://…/inter.css",
+           "lang": "en", "powered_by": true},
+ "strings": {"sit": "Sit down", "chat": "Messages"},
+ "buildings": [{"id": "room_101", "title": "Room 101", "subtitle": "24 students", "glb": "buildings/room_101.glb"}],
+ "server": "auto"
+}
+```
+- **Any language:** override any text in `strings` (all keys: the `S` object at the top of `viewer.js`). Text is drawn
+  by the browser, so every script works: Khmer, Thai, Arabic, Chinese, Hindi…
+- **buildings:** GLB files made by the Nimit factory (or any GLB with the markers in [docs/FORMAT.md](../docs/FORMAT.md)).
+  A building is the same file for every customer; brand and server live here, not in it.
+- **server:** `"auto"` (the reference server on the same site), `"wss://your-server/rt"` (your own server speaking
+  [nimit-rt/1](../docs/PROTOCOL.md); the viewer adds `/<room>`), or `""` (solo: no live sharing).
+- `powered_by: false` hides the "Building by Nimit" credit.
+
+## Links
+`/?b=<building id>&room=<room code>&name=<name>` opens a building directly. Hosts add `&key=<HOST_KEY>`; private rooms
+`&room_key=<ROOM_KEY>` (see the server).
+
+## Controls
+- **Phone:** joystick walks, drag to look, tap the button that appears (Sit, Stand up, a hotspot).
+- **Computer:** click to look (Esc frees the mouse), W A S D / arrows walk, Shift runs, E = the action.
+- **VR headset:** ENTER VR; left stick walks, right stick turns, trigger = the action.
+
+## Test
+With the reference server running (`cd ../server && npx wrangler dev`):
+```bash
+node viewer/test/two_people.mjs http://127.0.0.1:8787 out/viewer_test path/to/slide.png
+```
+Two browsers join one room: roles, walking, seeing each other, seats (taken seats refused), a slide on the screens,
+chat, raised hand, leaving.

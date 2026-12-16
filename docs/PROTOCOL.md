@@ -1,0 +1,38 @@
+# nimit-rt/1: live connection protocol (open, Apache-2.0)
+
+How a viewer and a server share one live building: who is there, where they stand, who sits where, what each
+screen shows, raised hands, chat. Any server that speaks this can host Nimit buildings; `server/` is a reference.
+
+- Transport: **WebSocket**, JSON text messages, each with a type `t`. URL is the server's choice; the reference uses
+  `wss://<host>/rt/<room>` (room = any name, e.g. a class code).
+- Coordinates: **glTF/three.js** (metres, Y up), as the viewer sees the building. `yaw` in radians.
+- Ids: seats are the building's seat labels (`nimit_seat`, e.g. `P2-3`); screens are `nimit_screen` ids (e.g. `display_main`).
+- The server keeps state **in memory only**; when everyone leaves, the room is gone.
+
+## Client → server
+| `t` | fields | notes |
+|---|---|---|
+| `hello` | `v: 1`, `name`, `key?`, `room_key?` | first message. `key` = host key → role `host`, else `guest`. `room_key` for private rooms |
+| `pose` | `p: [x, y, z]`, `r: yaw` | position of the feet; send at most 10×/s, only when moving |
+| `sit` | `seat` | take a free seat (error `seat_taken` otherwise) |
+| `stand` | | leave your seat |
+| `screen` | `id`, `src` (URL of an image or video, or `null` to clear) | host only (unless the server allows guests) |
+| `hand` | `up: true/false` | raise / lower hand |
+| `chat` | `text` (≤ 500 chars) | |
+
+## Server → client
+| `t` | fields | notes |
+|---|---|---|
+| `welcome` | `v: 1`, `you`, `role`, `peers: {id: {name, role, p, r, seat, hand}}`, `screens: {id: src}` | after `hello` |
+| `join` / `leave` | `id` (+ `name`, `role` on join) | |
+| `poses` | `d: {id: [x, y, z, yaw]}` | batched, ≤ 10×/s, only those who moved |
+| `sit` / `stand` | `id`, `seat` | |
+| `screen` | `id`, `src`, `by` | |
+| `hand` | `id`, `up` | |
+| `chat` | `id`, `name`, `text`, `at` (ms) | |
+| `error` | `code`, `msg` | `bad_hello`, `room_key`, `room_full`, `seat_taken`, `not_host`, `too_fast` |
+
+## Extending
+Servers may add their own message types (prefix them, e.g. `x-quiz`); viewers ignore types they don't know.
+Voice and video are not part of this protocol: connect a media service (Cloudflare Realtime, LiveKit, Jitsi…) and
+show its video on a `nimit_screen` with `screen` messages or your own extension.

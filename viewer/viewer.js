@@ -1,0 +1,437 @@
+// Nimit viewer (open source, Apache-2.0) — walk into a Nimit building on a phone, a computer or a VR headset, together.
+//   computer: click to look (mouse lock), W A S D / arrows walk, Shift runs, E = the action button (sit, stand, hotspot)
+//   phone:    joystick walks, drag elsewhere looks, tap the action button
+//   VR:       ENTER VR; left stick walks, right stick snap-turns, trigger = the action
+// Reads the building's markers (docs/FORMAT.md), talks nimit-rt/1 to a server (docs/PROTOCOL.md), branded by config.json.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { VRButton } from "three/addons/webxr/VRButton.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const $ = (id) => document.getElementById(id);
+const MOBILE = matchMedia("(pointer: coarse)").matches;
+const LITE = MOBILE || /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
+const b2t = ([x, y, z]) => new THREE.Vector3(x, z, -y);             // Blender (z up) → glTF/three (y up)
+
+// ---------------------------------------------------------------- config + strings (branding)
+const CFG = await (await fetch("./config.json", { cache: "no-cache" })).json();
+const S = Object.assign({
+  your_name: "Your name", room_code: "Room code", chat: "Chat", people: "People", screens: "Screens", leave: "Leave",
+  show: "Show", clear: "Clear", loading: "Loading…", sit: "Sit", stand: "Stand up", solo: "On your own", online: "Live",
+  offline: "Reconnecting…", say: "Say something…", all_screens: "All screens", you: "you", host: "host", joined: "joined",
+  left: "left", seat_taken: "That seat is taken", not_host: "Only the host can change screens", room_full: "The room is full",
+  room_key: "This room is private", hand_up: "raised a hand",
+  help_pc: "Click to look · W A S D to walk · E to act", help_phone: "Joystick to walk · drag to look",
+}, CFG.strings || {});
+const B = CFG.brand || {};
+document.documentElement.lang = B.lang || "en";
+document.title = B.name || "Nimit";
+const css = document.documentElement.style;
+if (B.primary) css.setProperty("--primary", B.primary);
+if (B.background) css.setProperty("--bg", B.background);
+if (B.font) css.setProperty("--font", `${B.font}, system-ui, sans-serif`);
+if (B.font_css) document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: B.font_css }));
+$("brand").textContent = B.name || "Nimit";
+$("tagline").textContent = B.tagline || "";
+if (B.logo) { for (const id of ["logo", "hlogo"]) { $(id).src = B.logo; $(id).hidden = false; } }
+if (B.powered_by !== false) $("powered").innerHTML = 'Building by <a href="https://github.com/sengtha/nimit-open" target="_blank" rel="noopener">Nimit</a>';
+for (const el of document.querySelectorAll("[data-s]")) el.textContent = S[el.dataset.s] ?? el.textContent;
+$("say").placeholder = S.say;
+
+// ---------------------------------------------------------------- renderer + scene
+const renderer = new THREE.WebGLRenderer({ antialias: !MOBILE, powerPreference: "high-performance", preserveDrawingBuffer: !!window.__test });
+renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+const vrButton = VRButton.createButton(renderer); document.body.appendChild(vrButton);
+const VR = navigator.xr ? await navigator.xr.isSessionSupported("immersive-vr").catch(() => false) : false;
+const showVR = (on) => { vrButton.style.display = on && VR ? "" : "none"; }; showVR(false);
+new MutationObserver(() => { if (!VR && vrButton.style.display !== "none") vrButton.style.display = "none"; }).observe(vrButton, { attributes: true });
+
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6b6258, 1.1));
+const sun = new THREE.DirectionalLight(0xfff3e0, 1.2); sun.position.set(6, 12, 4); scene.add(sun);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 500);
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/"));
+
+// ---------------------------------------------------------------- state
+let bld = null, world = null, solids = [], yaw = 0, pitch = 0, eye = 1.6, seated = null;
+const M = { spawns: [], seats: new Map(), screens: new Map(), hotspots: [], overlays: {} };   // markers found in the building
+const keys = new Set(), joy = { x: 0, y: 0 };
+const net = { ws: null, you: null, role: "guest", room: "", peers: new Map(), screens: {}, tries: 0, solo: true, lastSent: null };
+
+// ---------------------------------------------------------------- menu
+const params = new URLSearchParams(location.search);
+$("name").value = params.get("name") || localStorage.getItem("nimit_name") || "";
+$("room").value = params.get("room") || "";
+for (const b of CFG.buildings || []) {
+  const el = document.createElement("button"); el.className = "bld";
+  const t = document.createElement("b"); t.textContent = b.title || b.id;
+  const s = document.createElement("span"); s.textContent = b.subtitle || "";
+  el.append(t, s); el.onclick = () => enter(b); $("blds").appendChild(el);
+}
+if (params.get("b")) { const b = (CFG.buildings || []).find((x) => x.id === params.get("b")); if (b) enter(b); }
+
+async function enter(b) {
+  bld = b; localStorage.setItem("nimit_name", $("name").value.trim());
+  net.room = ($("room").value.trim() || b.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || b.id;
+  $("menu").style.display = "none"; $("load").style.display = "flex";
+  const gltf = await loader.loadAsync(b.glb, (e) => { if (e.total) $("pct").textContent = Math.round((100 * e.loaded) / e.total) + "%"; });
+  world = gltf.scene; scene.add(world); world.updateMatrixWorld(true);
+  readMarkers(world);
+  const spec = (() => { try { const s = world.userData.nimit_spec; return typeof s === "string" ? JSON.parse(s) : s || {}; } catch { return {}; } })();
+  const v = spec.viewer || {};
+  eye = v.eye || 1.6; viewSpawn = v;
+  placeAtSpawn("guest");                                              // until the server says who we are
+  $("title").textContent = b.title || b.id; $("hud").style.display = "flex"; $("load").style.display = "none";
+  $("help").style.display = "block"; $("help").textContent = MOBILE ? S.help_phone : S.help_pc;
+  $("joy").style.display = MOBILE ? "block" : "none"; showVR(true);
+  history.replaceState(null, "", `?b=${encodeURIComponent(b.id)}&room=${encodeURIComponent(net.room)}`);
+  connect();
+}
+
+let viewSpawn = {};
+function placeAtSpawn(role) {
+  // the host gets a teacher/host spawn; guests a visitor/guest/observer spawn; else the building's viewer spawn
+  const pick = (roles) => M.spawns.find((s) => roles.includes(s.role) && !s.seated);
+  const sp = pick(role === "host" ? ["teacher", "host"] : ["visitor", "guest", "observer"]) || pick(["visitor", "guest", "observer", "teacher", "host"]);
+  if (sp) { rig.position.copy(sp.pos); yaw = sp.yaw; }
+  else if (viewSpawn.spawn) { const p = b2t(viewSpawn.spawn), t = b2t(viewSpawn.look || [0, 0, 1.5]); rig.position.copy(p); yaw = Math.atan2(-(t.x - p.x), -(t.z - p.z)); }
+  rig.position.y = floorAt(rig.position) + eye; pitch = 0; applyLook();
+}
+
+function readMarkers(root) {
+  M.spawns = []; M.seats.clear(); M.screens.clear(); M.hotspots = []; M.overlays = {}; solids = [];
+  const fwd = new THREE.Vector3();
+  root.traverse((o) => {
+    const u = o.userData || {};
+    if (o.isMesh) {
+      solids.push(o);
+      if (o.material && o.material.emissive && o.material.emissiveIntensity > 0) o.material.toneMapped = true;
+    }
+    if (u.nimit_spawn) {
+      const pos = o.getWorldPosition(new THREE.Vector3());
+      o.getWorldDirection(fwd);                                        // a marker's front is its +Z (Blender -Y after the y-up export)
+      const s = { role: u.nimit_spawn, seat: u.nimit_seat || "", seated: !!u.nimit_seated, eye: u.nimit_eye || 1.15, pos, yaw: Math.atan2(-fwd.x, -fwd.z) };
+      M.spawns.push(s);
+      if (s.seated) M.seats.set(s.seat || o.name, { ...s, id: s.seat || o.name });
+    }
+    if (u.nimit_screen) {
+      const meshes = []; o.traverse((m) => m.isMesh && meshes.push(m));
+      if (meshes.length && !M.screens.has(u.nimit_screen)) M.screens.set(u.nimit_screen, { meshes, orig: meshes.map((m) => m.material), size: u.nimit_screen_size, tex: null, video: null });
+    }
+    if (u.nimit_overlay) (M.overlays[u.nimit_overlay] ||= []).push(o);
+    if (u.nimit_hotspot) M.hotspots.push({ action: u.nimit_hotspot, label: u.nimit_label || "", target: u.nimit_target || "", radius: u.nimit_radius || 1.2, pos: o.getWorldPosition(new THREE.Vector3()) });
+  });
+  for (const h of M.hotspots) {                                      // a soft ring on the floor
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(Math.min(h.radius, 1.2) * 0.6, 0.025, 6, 48), new THREE.MeshBasicMaterial({ color: B.primary || 0xe7c07a, transparent: true, opacity: 0.7 }));
+    ring.rotation.x = Math.PI / 2; ring.position.copy(h.pos); ring.position.y += 0.02; world.add(ring);
+  }
+  // screens: the list for the host panel (big ones first)
+  const sel = $("scr"); sel.innerHTML = "";
+  const all = document.createElement("option"); all.value = "*"; all.textContent = S.all_screens; sel.appendChild(all);
+  [...M.screens.entries()].sort((a, b) => area(b[1]) - area(a[1])).forEach(([id]) => { const o = document.createElement("option"); o.value = id; o.textContent = id; sel.appendChild(o); });
+}
+const area = (s) => (s.size ? s.size[0] * s.size[1] : 0);
+
+function leave() {
+  if (net.ws) { net.ws.onclose = null; net.ws.close(); } net.ws = null;
+  for (const p of net.peers.values()) scene.remove(p.g); net.peers.clear(); net.screens = {};
+  Object.assign(net, { you: null, role: "guest", tries: 0, solo: true, lastSent: null });
+  if (world) scene.remove(world); world = null; bld = null; seated = null;
+  for (const id of ["hud", "help", "joy", "act", "p-chat", "p-people", "p-screens"]) $(id).style.display = "none";
+  $("menu").style.display = "flex"; showVR(false); history.replaceState(null, "", location.pathname);
+}
+$("b-leave").onclick = () => { if (renderer.xr.isPresenting) renderer.xr.getSession().end(); leave(); };
+
+// ---------------------------------------------------------------- live connection (nimit-rt/1)
+function serverURL() {
+  const s = CFG.server ?? "auto";
+  if (!s) return "";
+  const base = s === "auto" ? `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/rt` : s.replace(/\/$/, "");
+  return `${base}/${encodeURIComponent(net.room)}`;
+}
+function connect() {
+  const url = serverURL();
+  if (!url) { net.solo = true; net.role = "host"; status(S.solo); hostUI(); placeAtSpawn("host"); return; }
+  let ws;
+  try { ws = new WebSocket(url); } catch { net.solo = true; status(S.solo); hostUI(); return; }
+  net.ws = ws;
+  ws.onopen = () => { net.tries = 0; send({ t: "hello", v: 1, name: $("name").value.trim(), key: params.get("key") || undefined, room_key: params.get("room_key") || undefined }); };
+  ws.onmessage = (e) => { try { onMsg(JSON.parse(e.data)); } catch (err) { console.warn(err); } };
+  ws.onclose = () => {
+    if (!bld || net.ws !== ws) return;
+    for (const p of net.peers.values()) scene.remove(p.g); net.peers.clear(); peopleUI();
+    if (net.tries++ > 3 && !net.you) { net.solo = true; net.role = "host"; status(S.solo); hostUI(); return; }   // no server here: walk alone
+    status(S.offline); setTimeout(() => bld && net.ws === ws && connect(), Math.min(10000, 1000 * net.tries));
+  };
+}
+const send = (m) => { if (net.ws && net.ws.readyState === 1) net.ws.send(JSON.stringify(m)); };
+function status(t) { $("status").textContent = t; }
+
+function onMsg(m) {
+  switch (m.t) {
+    case "welcome":
+      if (!net.you && m.role === "host" && !seated) placeAtSpawn("host");   // first welcome: the host goes to the front
+      net.solo = false; net.you = m.you; net.role = m.role; status(`${S.online} · ${net.room}`); hostUI();
+      for (const [id, p] of Object.entries(m.peers || {})) addPeer(id, p);
+      for (const [id, src] of Object.entries(m.screens || {})) showScreen(id, src);
+      net.lastSent = null; if (seated) send({ t: "sit", seat: seated.id });
+      break;
+    case "join": addPeer(m.id, m); log(null, `${m.name} ${S.joined}`); break;
+    case "leave": { const p = net.peers.get(m.id); if (p) { scene.remove(p.g); net.peers.delete(m.id); log(null, `${p.name} ${S.left}`); peopleUI(); } break; }
+    case "poses": for (const [id, d] of Object.entries(m.d)) { const p = net.peers.get(id); if (p) { p.to.set(d[0], d[1], d[2]); p.r = d[3]; } } break;
+    case "sit": { if (m.id === net.you) break; const p = net.peers.get(m.id); if (p) { p.seat = m.seat; } if (seated && seated.id === m.seat) stand(); break; }
+    case "stand": { const p = net.peers.get(m.id); if (p) p.seat = null; break; }
+    case "screen": showScreen(m.id, m.src); break;
+    case "hand": { const p = net.peers.get(m.id); if (p) { p.hand = m.up; p.handSprite.visible = m.up; peopleUI(); if (m.up) toast(`✋ ${p.name} ${S.hand_up}`); }
+                   if (m.id === net.you) $("b-hand").classList.toggle("on", m.up); break; }
+    case "chat": log(m.id === net.you ? S.you : m.name, m.text); break;
+    case "error":
+      if (m.code === "seat_taken") { toast(S.seat_taken); if (seated) stand(true); }
+      else if (S[m.code]) toast(S[m.code]);
+      if (["room_full", "room_key", "bad_hello"].includes(m.code)) { net.tries = 99; }
+      break;
+  }
+}
+
+// ---------------------------------------------------------------- other people (simple avatars)
+const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h % 360) / 360; };
+function label(text, bg = "rgba(16,20,24,.85)", fg = "#fff") {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 112; const g = c.getContext("2d");
+  g.font = `600 48px ${getComputedStyle(document.body).fontFamily}`;
+  const w = Math.min(500, g.measureText(text).width + 56);
+  g.fillStyle = bg; g.beginPath(); g.roundRect((512 - w) / 2, 8, w, 96, 48); g.fill();
+  g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 256, 58);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, toneMapped: false })); sp.scale.set(0.9, 0.2, 1); sp.renderOrder = 10; return sp;
+}
+function addPeer(id, p) {
+  if (id === net.you || net.peers.has(id)) return;
+  const color = new THREE.Color().setHSL(hue(id + p.name), 0.55, 0.55), mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.7, 4, 12), mat); body.position.y = 0.6;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe2b48c, roughness: 0.7 })); head.position.y = 1.32;
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.1), mat); nose.position.set(0, 1.32, -0.15);   // shows which way they face
+  const tag = label(p.role === "host" ? `${p.name} · ${S.host}` : p.name); tag.position.y = 1.72;
+  const handSprite = label("✋", "rgba(255,210,80,.95)", "#111"); handSprite.scale.set(0.45, 0.1, 1); handSprite.position.y = 1.95; handSprite.visible = !!p.hand;
+  g.add(body, head, nose, tag, handSprite); scene.add(g);
+  const pos = new THREE.Vector3(...(p.p || [0, 0, 0]));
+  g.position.copy(pos);
+  net.peers.set(id, { name: p.name, role: p.role, g, body, head, nose, tag, to: pos.clone(), r: p.r || 0, seat: p.seat || null, hand: !!p.hand, handSprite });
+  peopleUI();
+}
+function updatePeers(dt) {
+  for (const p of net.peers.values()) {
+    const s = p.seat && M.seats.get(p.seat);
+    const target = s ? s.pos : p.to, r = s ? s.yaw : p.r, sit = s ? -0.45 : 0;
+    p.g.position.lerp(target, Math.min(1, dt * 8));
+    p.g.rotation.y += ((r - p.g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
+    p.body.position.y += (0.6 + sit * 0.6 - p.body.position.y) * Math.min(1, dt * 8);
+    for (const o of [p.head, p.nose]) o.position.y += (1.32 + sit - o.position.y) * Math.min(1, dt * 8);
+    p.tag.position.y = 1.72 + sit; p.handSprite.position.y = 1.95 + sit;
+  }
+}
+function peopleUI() {
+  $("count").textContent = net.peers.size + 1;
+  const box = $("people"); box.innerHTML = "";
+  const row = (name, extra) => { const d = document.createElement("div"); d.textContent = name + (extra ? " · " + extra : ""); box.appendChild(d); };
+  row(`${$("name").value.trim() || "…"} (${S.you})`, net.role === "host" ? S.host : "");
+  for (const p of net.peers.values()) row((p.hand ? "✋ " : "") + p.name, [p.role === "host" ? S.host : "", p.seat || ""].filter(Boolean).join(" · "));
+}
+
+// ---------------------------------------------------------------- screens: images and videos on nimit_screen surfaces
+function hostUI() { $("b-screens").hidden = !(net.role === "host" || net.solo || CFG.guests_can_change_screens) || !M.screens.size; peopleUI(); }
+function showScreen(id, src) {
+  net.screens[id] = src;
+  const s = M.screens.get(id); if (!s) return;
+  if (s.video) { s.video.pause(); s.video.remove(); s.video = null; }
+  if (s.tex) { s.tex.dispose(); s.tex = null; }
+  for (const o of M.overlays[id] || []) o.visible = !src;               // the built-in slide's decorations
+  if (!src) { s.meshes.forEach((m, i) => (m.material = s.orig[i])); return; }
+  let tex;
+  if (/\.(mp4|webm|m3u8)(\?|$)/i.test(src)) {
+    const v = Object.assign(document.createElement("video"), { src, crossOrigin: "anonymous", loop: true, muted: true, playsInline: true, autoplay: true });
+    v.play().catch(() => {}); s.video = v; tex = new THREE.VideoTexture(v);
+  } else {
+    tex = new THREE.TextureLoader().setCrossOrigin("anonymous").load(src, undefined, undefined, () => toast("✗ " + src));
+  }
+  tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; s.tex = tex;          // glTF UVs: top-left origin
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  s.meshes.forEach((m) => (m.material = mat));
+}
+$("show").onclick = () => setScreens($("src").value.trim());
+$("clear").onclick = () => setScreens(null);
+function setScreens(src) {
+  if (src && !/^https:\/\//i.test(src) && !src.startsWith("/")) { toast("https://…"); return; }
+  const ids = $("scr").value === "*" ? [...M.screens.keys()].filter((k) => area(M.screens.get(k)) > 0.3) : [$("scr").value];
+  for (const id of ids) { if (net.solo) showScreen(id, src); else send({ t: "screen", id, src }); }
+  for (const v of document.querySelectorAll("video")) v.muted = false;           // a click: browsers now allow sound
+}
+
+// ---------------------------------------------------------------- chat, hands, panels
+function log(name, text) {
+  const d = document.createElement("div");
+  if (name) { const b = document.createElement("b"); b.textContent = name + ": "; d.appendChild(b); }
+  d.appendChild(document.createTextNode(text)); if (!name) d.style.opacity = 0.6;
+  $("log").appendChild(d); $("log").scrollTop = 1e9;
+  if (name && $("p-chat").style.display !== "flex") $("b-chat").classList.add("on");
+}
+$("say").addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if (e.key !== "Enter" || !$("say").value.trim()) return;
+  if (net.solo) log(S.you, $("say").value.trim()); else send({ t: "chat", text: $("say").value.trim() });
+  $("say").value = "";
+});
+for (const el of ["say", "src", "name", "room"]) $(el).addEventListener("keydown", (e) => e.stopPropagation());
+const panels = { "b-chat": "p-chat", "b-people": "p-people", "b-screens": "p-screens" };
+for (const [b, p] of Object.entries(panels)) $(b).onclick = () => {
+  const open = $(p).style.display !== "flex";
+  for (const q of Object.values(panels)) $(q).style.display = "none";
+  $(p).style.display = open ? "flex" : "none"; $(b).classList.remove("on");
+  if (open && document.pointerLockElement) document.exitPointerLock();
+};
+let myHand = false;
+$("b-hand").onclick = () => { myHand = !myHand; $("b-hand").classList.toggle("on", myHand); if (!net.solo) send({ t: "hand", up: myHand }); };
+let toastT = 0;
+function toast(t) { $("toast").textContent = t; $("toast").style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => ($("toast").style.display = "none"), 2600); }
+
+// ---------------------------------------------------------------- seats and hotspots: the action button
+let action = null;
+function updateAction() {
+  action = null;
+  if (seated) action = { text: S.stand, run: () => stand() };
+  else {
+    const p = rig.position, taken = new Set([...net.peers.values()].map((q) => q.seat).filter(Boolean));
+    let best = null, bd = 1.1;
+    for (const s of M.seats.values()) { if (taken.has(s.id)) continue; const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d < bd) { bd = d; best = s; } }
+    if (best) action = { text: `${S.sit} · ${best.id}`, run: () => sit(best) };
+    else {
+      const h = M.hotspots.find((h) => Math.hypot(h.pos.x - p.x, h.pos.z - p.z) < h.radius);
+      if (h) action = { text: h.label || h.action, run: () => hotspot(h) };
+    }
+  }
+  const btn = $("act");
+  btn.style.display = action && !renderer.xr.isPresenting ? "block" : "none";
+  if (action && btn.textContent !== action.text) btn.textContent = action.text;
+}
+$("act").onclick = () => action && action.run();
+function sit(s) {
+  seated = s; rig.position.set(s.pos.x, s.pos.y + s.eye, s.pos.z); yaw = s.yaw; pitch = -0.08; applyLook();
+  if (!net.solo) send({ t: "sit", seat: s.id });
+}
+function stand(silent) {
+  if (!seated) return; const s = seated; seated = null;
+  const back = new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)).multiplyScalar(0.55);     // step back out of the chair
+  rig.position.set(s.pos.x + back.x, 0, s.pos.z + back.z); rig.position.y = floorAt(rig.position) + eye;
+  if (!net.solo && !silent) send({ t: "stand" });
+}
+function hotspot(h) {
+  const t = h.target && world.getObjectByName(h.target);
+  if (h.action === "open_url" && /^https:\/\//i.test(h.target)) { window.open(h.target, "_blank", "noopener"); return; }
+  if (h.action === "teleport" && t) { const p = t.getWorldPosition(new THREE.Vector3()); rig.position.set(p.x, floorAt(p) + eye, p.z); return; }
+  if (t) { const p = t.getWorldPosition(new THREE.Vector3()); yaw = Math.atan2(-(p.x - rig.position.x), -(p.z - rig.position.z)); pitch = Math.atan2(p.y + 1.2 - rig.position.y, Math.hypot(p.x - rig.position.x, p.z - rig.position.z)) * 0.5; applyLook(); }
+  toast(h.label || h.action);
+}
+
+// ---------------------------------------------------------------- walking: floors, walls, small steps only
+const ray = new THREE.Raycaster();
+function floorAt(pos) {
+  ray.set(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0)); ray.far = 40;
+  const h = ray.intersectObjects(solids, false)[0]; return h ? h.point.y : 0;
+}
+function blocked(from, dir) {
+  ray.set(new THREE.Vector3(from.x, from.y - eye + 0.35, from.z), dir); ray.far = 0.4;
+  if (ray.intersectObjects(solids, false).length) return true;
+  ray.set(new THREE.Vector3(from.x, from.y - eye + 1.1, from.z), dir);
+  return ray.intersectObjects(solids, false).length > 0;
+}
+function move(dx, dz, dt) {
+  if (seated) { if (Math.hypot(dx, dz) > 0.5) stand(); else return; }
+  const f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), r = new THREE.Vector3(-f.z, 0, f.x);
+  const v = f.multiplyScalar(-dz).add(r.multiplyScalar(dx)); if (v.lengthSq() > 1) v.normalize();
+  v.multiplyScalar(1.5 * dt);
+  if (v.lengthSq() > 0 && !blocked(rig.position, v.clone().normalize())) {
+    const next = rig.position.clone().add(v), cur = rig.position.y - eye, fl = floorAt(new THREE.Vector3(next.x, cur + 0.4, next.z));
+    if (fl - cur < 0.3) rig.position.copy(next);                                     // no climbing onto tables
+  }
+  const fy = floorAt(new THREE.Vector3(rig.position.x, rig.position.y - eye + 0.4, rig.position.z)) + eye;
+  rig.position.y += (fy - rig.position.y) * Math.min(1, dt * 10);
+}
+function applyLook() { if (!renderer.xr.isPresenting) { camera.rotation.set(pitch, 0, 0); rig.rotation.set(0, yaw, 0); } }
+function sendPose() {
+  if (net.solo || !net.you) return;
+  const p = [rig.position.x, rig.position.y - (seated ? seated.eye : eye), rig.position.z].map((x) => Math.round(x * 100) / 100), r = Math.round(yaw * 100) / 100;
+  const l = net.lastSent;
+  if (l && Math.abs(l[0] - p[0]) + Math.abs(l[1] - p[1]) + Math.abs(l[2] - p[2]) < 0.02 && Math.abs(l[3] - r) < 0.03) return;
+  net.lastSent = [...p, r]; send({ t: "pose", p, r });
+}
+
+// ---------------------------------------------------------------- input: computer, phone, VR
+renderer.domElement.addEventListener("click", () => { if (!MOBILE && bld && !renderer.xr.isPresenting) renderer.domElement.requestPointerLock(); });
+addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  yaw -= e.movementX * 0.0025; pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * 0.0025)); applyLook();
+});
+addEventListener("keydown", (e) => { keys.add(e.code); if (e.code === "KeyE" && action) action.run(); });
+addEventListener("keyup", (e) => keys.delete(e.code));
+const J = $("joy"), K = $("knob"); let joyId = null, lookId = null, lx = 0, ly = 0;
+J.addEventListener("pointerdown", (e) => { joyId = e.pointerId; J.setPointerCapture(e.pointerId); joyMove(e); });
+J.addEventListener("pointermove", (e) => { if (e.pointerId === joyId) joyMove(e); });
+J.addEventListener("pointerup", () => { joyId = null; joy.x = joy.y = 0; K.style.left = K.style.top = "35px"; });
+function joyMove(e) {
+  const b = J.getBoundingClientRect(); let x = (e.clientX - b.left - 60) / 50, y = (e.clientY - b.top - 60) / 50; const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; K.style.left = 35 + x * 40 + "px"; K.style.top = 35 + y * 40 + "px";
+}
+renderer.domElement.addEventListener("pointerdown", (e) => { if (MOBILE && lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; } });
+renderer.domElement.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== lookId) return; yaw -= (e.clientX - lx) * 0.005; pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY - ly) * 0.005));
+  lx = e.clientX; ly = e.clientY; applyLook();
+});
+renderer.domElement.addEventListener("pointerup", (e) => { if (e.pointerId === lookId) lookId = null; });
+let snapReady = true;
+function vrInput(dt) {
+  const s = renderer.xr.getSession(); if (!s) return;
+  for (const src of s.inputSources) {
+    const g = src.gamepad; if (!g || g.axes.length < 4) continue;
+    const ax = g.axes[2], ay = g.axes[3];
+    if (src.handedness === "left") {
+      const head = new THREE.Euler().setFromQuaternion(renderer.xr.getCamera().quaternion, "YXZ");
+      const saved = yaw; yaw = head.y; move(Math.abs(ax) > 0.15 ? ax : 0, Math.abs(ay) > 0.15 ? ay : 0, dt); yaw = saved;
+    } else if (src.handedness === "right") {
+      if (Math.abs(ax) > 0.7 && snapReady) { rig.rotation.y -= Math.sign(ax) * Math.PI / 6; snapReady = false; }
+      if (Math.abs(ax) < 0.3) snapReady = true;
+    }
+  }
+}
+for (const i of [0, 1]) renderer.xr.getController(i).addEventListener("select", () => action && action.run());
+renderer.xr.addEventListener("sessionstart", () => { camera.rotation.set(0, 0, 0); rig.rotation.set(0, yaw, 0); rig.position.y -= seated ? seated.eye : eye; });
+renderer.xr.addEventListener("sessionend", () => { rig.position.y += seated ? seated.eye : eye; applyLook(); });
+
+// ---------------------------------------------------------------- loop
+const clock = new THREE.Clock(); let poseT = 0, actT = 0;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.1);                        // slow phones still walk at full speed (steps < the 0.4 m wall ray)
+  if (bld) {
+    if (renderer.xr.isPresenting) vrInput(dt);
+    else {
+      const kx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
+      const kz = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0);
+      const run = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 2 : 1;
+      if (kx || kz || joy.x || joy.y) move((kx || joy.x) * run, (kz || joy.y) * run, dt);
+    }
+    updatePeers(dt);
+    if ((poseT += dt) > 0.1) { poseT = 0; sendPose(); }
+    if ((actT += dt) > 0.2) { actT = 0; updateAction(); }
+  }
+  renderer.render(scene, camera);
+});
+window.__viewer = { rig, camera, scene, net, M, enter, sit, stand, setScreens, get seated() { return seated; } };   // for tests and integrations

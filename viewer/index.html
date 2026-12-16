@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- Nimit viewer (open source, Apache-2.0). Branding: config.json. Docs: README.md -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Nimit</title>
+<style>
+  :root { --primary: #e7c07a; --bg: #101418; --panel: rgba(16, 20, 24, .84); --font: system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: #fff; font-family: var(--font); overflow: hidden;
+               touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; }
+  button, input, select { font: inherit; }
+  #menu { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+          padding: 24px 16px; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--primary) 22%, var(--bg)), var(--bg) 70%);
+          z-index: 5; overflow-y: auto; }
+  #menu img.logo { max-height: 72px; max-width: 60vw; }
+  #menu h1 { margin: 0; font-size: clamp(24px, 6vw, 38px); line-height: 1.6; color: var(--primary); text-align: center; }
+  #menu p { margin: 0 0 6px; opacity: .8; text-align: center; line-height: 1.7; }
+  #menu label { width: min(420px, 100%); display: flex; flex-direction: column; gap: 4px; font-size: 14px; opacity: .9; }
+  #menu input { padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); color: #fff;
+                user-select: text; -webkit-user-select: text; }
+  #blds { width: min(420px, 100%); display: flex; flex-direction: column; gap: 10px; }
+  .bld { width: 100%; padding: 12px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+         background: rgba(255,255,255,.05); color: #fff; text-align: left; cursor: pointer; }
+  .bld b { display: block; font-size: 19px; line-height: 1.7; color: var(--primary); }
+  .bld span { opacity: .75; font-size: 14px; }
+  .pill { background: var(--panel); border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 7px 13px; color: #fff; line-height: 1.5; }
+  #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: none; justify-content: space-between;
+         align-items: flex-start; gap: 8px; z-index: 3; pointer-events: none; }
+  #hud .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #hud button { pointer-events: auto; cursor: pointer; }
+  #hud img { height: 30px; border-radius: 6px; }
+  #hud button.on { background: var(--primary); color: #111; }
+  #help { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); font-size: 13px; z-index: 3;
+          display: none; text-align: center; max-width: 92vw; }
+  #act { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 4; display: none; padding: 12px 22px; border: 0;
+         border-radius: 999px; background: var(--primary); color: #111; font-weight: 600; box-shadow: 0 4px 18px rgba(0,0,0,.4); cursor: pointer; }
+  #toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; display: none; max-width: 86vw; text-align: center; }
+  #load { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.75); z-index: 7; font-size: 18px; }
+  .panel { position: fixed; right: 10px; top: 60px; width: min(340px, calc(100vw - 20px)); max-height: 60vh; display: none; flex-direction: column;
+           gap: 8px; padding: 12px; border-radius: 14px; background: var(--panel); border: 1px solid rgba(255,255,255,.18); z-index: 4; }
+  .panel h3 { margin: 0; font-size: 15px; color: var(--primary); }
+  .panel input, .panel select { padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08);
+                                color: #fff; user-select: text; -webkit-user-select: text; }
+  .panel select option { color: #000; }
+  .panel .btns { display: flex; gap: 6px; }
+  .panel .btns button { flex: 1; padding: 8px; border-radius: 8px; border: 0; background: var(--primary); color: #111; cursor: pointer; }
+  #log { flex: 1; overflow-y: auto; font-size: 14px; line-height: 1.5; user-select: text; -webkit-user-select: text; min-height: 80px; }
+  #log div b { color: var(--primary); }
+  #people { font-size: 14px; line-height: 1.7; overflow-y: auto; }
+  #joy { position: fixed; left: max(22px, env(safe-area-inset-left)); bottom: max(40px, env(safe-area-inset-bottom)); width: 120px; height: 120px;
+         border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); display: none; z-index: 3; }
+  #knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: var(--primary); opacity: .85; }
+  .powered { font-size: 12px; opacity: .5; margin-top: 10px; }
+  .powered a { color: inherit; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="menu">
+  <img class="logo" id="logo" alt="" hidden>
+  <h1 id="brand">Nimit</h1>
+  <p id="tagline"></p>
+  <label><span data-s="your_name"></span><input id="name" maxlength="40" autocomplete="nickname"></label>
+  <label><span data-s="room_code"></span><input id="room" maxlength="64" pattern="[A-Za-z0-9_-]+"></label>
+  <div id="blds"></div>
+  <div class="powered" id="powered"></div>
+</div>
+<div id="hud">
+  <div class="row"><img id="hlogo" alt="" hidden><span class="pill" id="title"></span><span class="pill" id="status"></span></div>
+  <div class="row">
+    <button class="pill" id="b-hand">✋</button><button class="pill" id="b-chat" data-s="chat"></button>
+    <button class="pill" id="b-people">👥 <span id="count">1</span></button><button class="pill" id="b-screens" data-s="screens" hidden></button>
+    <button class="pill" id="b-leave" data-s="leave"></button>
+  </div>
+</div>
+<div class="panel" id="p-chat"><h3 data-s="chat"></h3><div id="log"></div><input id="say" maxlength="500"></div>
+<div class="panel" id="p-people"><h3 data-s="people"></h3><div id="people"></div></div>
+<div class="panel" id="p-screens"><h3 data-s="screens"></h3><select id="scr"></select>
+  <input id="src" placeholder="https://…/slide.png  ·  .mp4"><div class="btns"><button id="show" data-s="show"></button><button id="clear" data-s="clear"></button></div></div>
+<button id="act"></button>
+<div class="pill" id="toast"></div>
+<div class="pill" id="help"></div>
+<div id="load"><span data-s="loading"></span>&nbsp;<span id="pct"></span></div>
+<div id="joy"><div id="knob"></div></div>
+<script type="module" src="./viewer.js"></script>
+</body>
+</html>

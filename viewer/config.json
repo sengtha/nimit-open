@@ -1,0 +1,9 @@
+{
+ "brand": {"name": "Nimit", "tagline": "Walk in, sit down, learn together.", "logo": "", "primary": "#e7c07a", "background": "#101418",
+           "font": "", "font_css": "", "lang": "en"},
+ "strings": {},
+ "buildings": [
+  {"id": "standard_classroom", "title": "Smart classroom", "subtitle": "24 students · pods · interactive display", "glb": "buildings/standard_classroom.glb"}
+ ],
+ "server": "auto"
+}

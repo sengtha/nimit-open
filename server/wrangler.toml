@@ -1,0 +1,31 @@
+# Nimit reference server (open source, Apache-2.0): deploy into YOUR OWN Cloudflare account.
+# One Worker = the branded viewer (../viewer) + live rooms (/rt/<room>, nimit-rt/1) + optional buildings from your R2 (/b/...).
+# Your users' data stays in your account; the rooms keep nothing after everyone leaves.
+name = "nimit-space"
+main = "src/index.js"
+compatibility_date = "2026-05-01"
+
+[assets]
+directory = "../viewer"
+binding = "ASSETS"
+run_worker_first = ["/rt/*", "/b/*", "/health"]
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["Room"]
+
+[vars]
+MAX_PEERS = "60"                 # people per room
+GUESTS_CAN_SCREEN = "false"      # may guests change what screens show? (hosts always can)
+# Secrets (optional), set with:  npx wrangler secret put HOST_KEY
+#   HOST_KEY   people who join with this key are hosts (teacher, organiser): they control screens
+#   ROOM_KEY   if set, everyone needs it to join (private rooms)
+
+# Optional: serve building files from your own R2 bucket at /b/<file>.glb — uncomment and name your bucket.
+# [[r2_buckets]]
+# binding = "BUILDINGS"
+# bucket_name = "my-buildings"

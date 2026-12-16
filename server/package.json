@@ -1,0 +1,8 @@
+{
+ "name": "nimit-space",
+ "private": true,
+ "license": "Apache-2.0",
+ "type": "module",
+ "scripts": {"dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node test/rt_test.mjs"},
+ "devDependencies": {"wrangler": "^4.0.0"}
+}
