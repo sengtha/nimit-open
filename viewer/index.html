@@ -52,6 +52,13 @@
   #joy { position: fixed; left: max(22px, env(safe-area-inset-left)); bottom: max(40px, env(safe-area-inset-bottom)); width: 120px; height: 120px;
          border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); display: none; z-index: 3; }
   #knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: var(--primary); opacity: .85; }
+  @media (max-width: 600px) {           /* phones: one compact row of buttons, more room to see */
+    .pill { padding: 5px 9px; font-size: 13px; }
+    #hud { left: 6px; right: 6px; }
+    #hud .row { gap: 4px; }
+    #title { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #help { font-size: 12px; }
+  }
   .powered { font-size: 12px; opacity: .5; margin-top: 10px; }
   .powered a { color: inherit; }
 </style>
@@ -74,8 +81,8 @@
   <div class="row"><img id="hlogo" alt="" hidden><span class="pill" id="title"></span><span class="pill" id="status"></span></div>
   <div class="row">
     <button class="pill" id="b-hand">✋</button><button class="pill" id="b-chat" data-s="chat"></button>
-    <button class="pill" id="b-people">👥 <span id="count">1</span></button><button class="pill" id="b-screens" data-s="screens" hidden></button>
-    <button class="pill" id="b-leave" data-s="leave"></button>
+    <button class="pill" id="b-people">👥 <span id="count">1</span></button><button class="pill" id="b-screens" hidden>🖥</button>
+    <button class="pill" id="b-leave" aria-label="Leave">✕</button>
   </div>
 </div>
 <div class="panel" id="p-chat"><h3 data-s="chat"></h3><div id="log"></div><input id="say" maxlength="500"></div>

@@ -16,7 +16,7 @@ class_name = "Room"
 
 [[migrations]]
 tag = "v1"
-new_classes = ["Room"]
+new_sqlite_classes = ["Room"]   # works on the Workers free plan; rooms still keep nothing
 
 [vars]
 MAX_PEERS = "60"                 # people per room

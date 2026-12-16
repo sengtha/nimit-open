@@ -68,6 +68,12 @@ await A.evaluate(() => { const v = window.__viewer; const t = v.M.spawns.find((s
 await sleep(1000);
 await A.screenshot({ path: `${OUT}/host_view.png` });
 await Bp.close(); await sleep(800);
+// typing a room code before the page has finished loading must not be lost
+const C = await browser.newPage(); await C.goto(`${BASE}/`); await C.fill("#room", room + "typed"); await C.fill("#name", "Early");
+await C.waitForFunction(() => window.__viewer, null, { timeout: 60000 }); await C.click(".bld");
+await C.waitForFunction(() => window.__viewer.net.you, null, { timeout: 60000 });
+ok((await C.evaluate(() => window.__viewer.net.room)) === room + "typed", "a room code typed during loading is kept");
+await C.close();
 ok((await st(A)).peers.length === 0, "Dara leaving is seen");
 await browser.close();
 process.exit(fails ? 1 : 0);

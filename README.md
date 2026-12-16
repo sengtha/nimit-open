@@ -2,6 +2,9 @@
 
 **Walk into a virtual building together, on a phone, a computer or a VR headset. Your brand, your server, your users' data.**
 
+**Live demo:** https://nimit-demo.sengtha.workers.dev: open it in two windows (or send the link to a friend), type the
+same room code, and walk in. The first person in a room is its host.
+
 Nimit makes virtual buildings: classrooms, offices, halls and more. This repository holds the open parts that make a
 Nimit building usable by anyone, anywhere:
 

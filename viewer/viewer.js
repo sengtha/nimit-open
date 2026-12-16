@@ -38,6 +38,7 @@ if (B.logo) { for (const id of ["logo", "hlogo"]) { $(id).src = B.logo; $(id).hi
 if (B.powered_by !== false) $("powered").innerHTML = 'Building by <a href="https://github.com/sengtha/nimit-open" target="_blank" rel="noopener">Nimit</a>';
 for (const el of document.querySelectorAll("[data-s]")) el.textContent = S[el.dataset.s] ?? el.textContent;
 $("say").placeholder = S.say;
+for (const [id, k] of [["b-screens", "screens"], ["b-leave", "leave"], ["b-hand", "hand_up"]]) { $(id).title = S[k]; $(id).setAttribute("aria-label", S[k]); }
 
 // ---------------------------------------------------------------- renderer + scene
 const renderer = new THREE.WebGLRenderer({ antialias: !MOBILE, powerPreference: "high-performance", preserveDrawingBuffer: !!window.__test });
@@ -70,8 +71,9 @@ const net = { ws: null, you: null, role: "guest", room: "", peers: new Map(), sc
 
 // ---------------------------------------------------------------- menu
 const params = new URLSearchParams(location.search);
-$("name").value = params.get("name") || localStorage.getItem("nimit_name") || "";
-$("room").value = params.get("room") || "";
+// don't overwrite what someone typed while the page was still loading
+if (!$("name").value) $("name").value = params.get("name") || localStorage.getItem("nimit_name") || "";
+if (!$("room").value) $("room").value = params.get("room") || "";
 for (const b of CFG.buildings || []) {
   const el = document.createElement("button"); el.className = "bld";
   const t = document.createElement("b"); t.textContent = b.title || b.id;
@@ -181,7 +183,7 @@ function onMsg(m) {
   switch (m.t) {
     case "welcome":
       if (!net.you && m.role === "host" && !seated) placeAtSpawn("host");   // first welcome: the host goes to the front
-      net.solo = false; net.you = m.you; net.role = m.role; status(`${S.online} · ${net.room}`); hostUI();
+      net.solo = false; net.you = m.you; net.role = m.role; status(S.online); hostUI();
       for (const [id, p] of Object.entries(m.peers || {})) addPeer(id, p);
       for (const [id, src] of Object.entries(m.screens || {})) showScreen(id, src);
       net.lastSent = null; if (seated) send({ t: "sit", seat: seated.id });
@@ -244,6 +246,7 @@ function peopleUI() {
   $("count").textContent = net.peers.size + 1;
   const box = $("people"); box.innerHTML = "";
   const row = (name, extra) => { const d = document.createElement("div"); d.textContent = name + (extra ? " · " + extra : ""); box.appendChild(d); };
+  const h = document.createElement("div"); h.style.opacity = 0.6; h.textContent = `${S.room_code}: ${net.room}`; box.appendChild(h);
   row(`${$("name").value.trim() || "…"} (${S.you})`, net.role === "host" ? S.host : "");
   for (const p of net.peers.values()) row((p.hand ? "✋ " : "") + p.name, [p.role === "host" ? S.host : "", p.seat || ""].filter(Boolean).join(" · "));
 }
