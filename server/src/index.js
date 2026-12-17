@@ -34,11 +34,12 @@ export default {
 const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n);
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0);
 
-// An avatar look (viewer/avatar.js): a few small whole numbers, nothing else gets through.
+// An avatar look (viewer/avatar.js): a few small whole numbers and an optional https link to a VRM; nothing else.
 function cleanLook(l) {
   if (!l || typeof l !== "object") return null;
   const out = {};
   for (const k of ["s", "h", "c", "t", "b"]) if (Number.isInteger(l[k]) && l[k] >= 0 && l[k] < 32) out[k] = l[k];
+  if (typeof l.vrm === "string" && l.vrm.length <= 500 && /^https:\/\/[^\s<>"']+$/i.test(l.vrm)) out.vrm = l.vrm;   // a link only: never a file
   return Object.keys(out).length ? out : null;
 }
 

@@ -24,7 +24,8 @@ const S = Object.assign({
   left: "left", seat_taken: "That seat is taken", not_host: "Only the host can change screens", room_full: "The room is full",
   room_key: "This room is private", hand_up: "raised a hand", join: "Join", call: "call", call_link: "Call link", set: "Set",
   your_look: "Your look", hair_short: "Short hair", hair_long: "Long hair", hair_bun: "Bun", hair_curly: "Curly",
-  hair_scarf: "Headscarf", hair_none: "No hair", random: "Random",
+  hair_scarf: "Headscarf", hair_none: "No hair", random: "Random", vrm_link: "Your VRM avatar (optional): https://…/me.vrm",
+  vrm_loading: "Loading your VRM…", vrm_ok: "VRM avatar ready", vrm_failed: "Could not load that VRM, using the avatar above",
   call_set: "Call link updated", call_removed: "Call link removed", bad_call: "Use an https:// call link",
   help_pc: "Click to look · W A S D to walk · E to act", help_phone: "Joystick to walk · drag to look",
 }, CFG.strings || {});
@@ -113,6 +114,8 @@ const params = new URLSearchParams(location.search);
 if (!$("name").value) $("name").value = params.get("name") || localStorage.getItem("nimit_name") || "";
 
 // ---------------------------------------------------------------- your look (kept in this browser only)
+const VRM_ON = (CFG.avatars || {}).vrm !== false, VRM_MB = (CFG.avatars || {}).vrm_max_mb || 20;
+const vrmLib = () => import("./vrm.js");
 let myLook = (() => { try { return cleanLook(JSON.parse(localStorage.getItem("nimit_look")), Math.random()); } catch { return randomLook(); } })();
 const lookR = new THREE.WebGLRenderer({ canvas: $("lookcv"), antialias: true, alpha: true });
 lookR.outputColorSpace = THREE.SRGBColorSpace; lookR.toneMapping = THREE.ACESFilmicToneMapping;
@@ -120,10 +123,18 @@ const lookS = new THREE.Scene(), lookC = new THREE.PerspectiveCamera(24, 156 / 2
 lookC.position.set(0.9, 1.25, -4.2); lookC.lookAt(0, 0.92, 0);
 lookS.add(new THREE.HemisphereLight(0xffffff, 0x6b6258, 1.3)); const lookD = new THREE.DirectionalLight(0xffffff, 1.6); lookD.position.set(2, 4, -4); lookS.add(lookD);
 let lookAv = null;
+let lookTry = 0;
 function setLook(L) {
   myLook = cleanLook(L); localStorage.setItem("nimit_look", JSON.stringify(myLook));
-  if (lookAv) lookS.remove(lookAv.g);
-  lookAv = makeAvatar(myLook); lookAv.g.rotation.y = 0.35; lookS.add(lookAv.g); lookR.render(lookS, lookC);
+  const show = (av) => { if (lookAv) lookS.remove(lookAv.g); lookAv = av; av.g.rotation.y = 0.35; lookS.add(av.g); lookR.render(lookS, lookC); };
+  show(makeAvatar(myLook));
+  const n = ++lookTry;
+  if (VRM_ON && myLook.vrm) {
+    $("lk-msg").textContent = S.vrm_loading;
+    vrmLib().then((m) => m.loadVrm(myLook.vrm, { maxMB: VRM_MB })).then((av) => { if (n !== lookTry) return;
+      const s = 1.75 / av.height; av.g.scale.setScalar(Math.min(1, s)); show(av); $("lk-msg").textContent = S.vrm_ok; })
+      .catch((e) => { if (n === lookTry) $("lk-msg").textContent = `${S.vrm_failed} (${e.message})`; });
+  } else $("lk-msg").textContent = "";
   for (const [k, box] of [["s", "lk-s"], ["c", "lk-c"], ["t", "lk-t"]]) [...$(box).children].forEach((b, i) => b.classList.toggle("on", i === myLook[k]));
   $("lk-h").value = myLook.h;
 }
@@ -132,7 +143,10 @@ for (const [k, box, colors] of [["s", "lk-s", SKIN], ["c", "lk-c", HAIR_COLOR], 
     b.onclick = () => setLook({ ...myLook, [k]: i }); $(box).appendChild(b); });
 HAIR.forEach((h, i) => { const o = document.createElement("option"); o.value = i; o.textContent = S["hair_" + h] || h; $("lk-h").appendChild(o); });
 $("lk-h").onchange = () => setLook({ ...myLook, h: Number($("lk-h").value) });
-$("lk-r").onclick = () => setLook(randomLook()); $("lk-r").title = S.random;
+$("lk-r").onclick = () => setLook({ ...randomLook(), vrm: myLook.vrm }); $("lk-r").title = S.random;
+$("lk-v").placeholder = S.vrm_link; $("lk-v").value = myLook.vrm || ""; $("lk-v").closest(".sw").style.display = VRM_ON ? "" : "none";
+$("lk-v").onchange = () => { const v = $("lk-v").value.trim(); setLook({ ...myLook, vrm: v || undefined });
+  if (v && !myLook.vrm) $("lk-msg").textContent = S.vrm_failed + " (https)"; };
 $("look").title = S.your_look;
 setLook(myLook);
 if (!$("room").value) $("room").value = params.get("room") || "";
@@ -292,7 +306,12 @@ function addPeer(id, p) {
   g.add(tag, handSprite); scene.add(g);
   const pos = new THREE.Vector3(...(p.p || [0, 0, 0]));
   g.position.copy(pos);
-  net.peers.set(id, { name: p.name, role: p.role, look, g, av, tag, to: pos.clone(), last: pos.clone(), speed: 0, r: p.r || 0, seat: p.seat || null, hand: !!p.hand, handSprite });
+  if (VRM_ON && look.vrm) vrmLib().then((m) => m.loadVrm(look.vrm, { maxMB: VRM_MB, env: litByEnv(), unlit: baked })).then((v) => {
+    const q = net.peers.get(id); if (!q || q.g !== g) return;                 // they left meanwhile
+    for (const c of [...g.children]) if (c !== tag && c !== handSprite) g.remove(c);
+    g.add(v.g); q.av = v; q.tagY = Math.min(2.4, v.height + 0.22);
+  }).catch((e) => console.warn("VRM", look.vrm, e.message));
+  net.peers.set(id, { name: p.name, role: p.role, look, g, av, tagY: 1.98, tag, to: pos.clone(), last: pos.clone(), speed: 0, r: p.r || 0, seat: p.seat || null, hand: !!p.hand, handSprite });
   peopleUI();
 }
 function updatePeers(dt) {
@@ -304,7 +323,7 @@ function updatePeers(dt) {
     const v = dt > 0 ? Math.hypot(p.g.position.x - p.last.x, p.g.position.z - p.last.z) / dt : 0;
     p.speed += (v - p.speed) * Math.min(1, dt * 6); p.last.copy(p.g.position);
     p.av.pose(dt, { speed: p.speed, seated: !!s, hand: p.hand });
-    p.tag.position.y = 1.98 + sit; p.handSprite.position.y = 2.2 + sit;
+    p.tag.position.y = p.tagY + sit; p.handSprite.position.y = p.tagY + 0.22 + sit;
   }
 }
 function peopleUI() {

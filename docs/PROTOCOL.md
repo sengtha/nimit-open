@@ -12,7 +12,7 @@ screen shows, raised hands, chat. Any server that speaks this can host Nimit bui
 ## Client → server
 | `t` | fields | notes |
 |---|---|---|
-| `hello` | `v: 1`, `name`, `look?`, `key?`, `room_key?` | first message. `key` = host key → role `host`, else `guest`. `room_key` for private rooms. `look` = avatar `{s, h, c, t, b}` (small whole numbers: skin, hair, hair colour, top, bottom; see viewer/avatar.js) |
+| `hello` | `v: 1`, `name`, `look?`, `key?`, `room_key?` | first message. `key` = host key → role `host`, else `guest`. `room_key` for private rooms. `look` = avatar `{s, h, c, t, b, vrm?}` (small whole numbers: skin, hair, hair colour, top, bottom; see viewer/avatar.js; `vrm` = optional https link to the person's own .vrm avatar, viewer/vrm.js). Servers keep only these fields |
 | `pose` | `p: [x, y, z]`, `r: yaw` | position of the feet; send at most 10×/s, only when moving |
 | `sit` | `seat` | take a free seat (error `seat_taken` otherwise) |
 | `stand` | | leave your seat |

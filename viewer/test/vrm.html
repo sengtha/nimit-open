@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>VRM poses</title>
+<style>body{margin:0;background:#e9e6df}</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+ "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<script type="module">
+// Visual check of viewer/vrm.js: a VRM (?vrm=https://…) standing, walking, seated, hand up; a built-in avatar for scale.
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { makeAvatar } from "../avatar.js";
+import { loadVrm } from "../vrm.js";
+const URL_ = new URLSearchParams(location.search).get("vrm") ||
+  "https://cdn.jsdelivr.net/gh/pixiv/three-vrm@v3.6.1/packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm";
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1200, 520); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+const s = new THREE.Scene(); s.background = new THREE.Color("#e9e6df");
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.6;
+s.add(new THREE.HemisphereLight(0xffffff, 0x6b6258, 1.0)); const d = new THREE.DirectionalLight(0xfff3e0, 1.4); d.position.set(3, 6, -5); s.add(d);
+const cam = new THREE.PerspectiveCamera(28, 1200 / 520, 0.1, 100); cam.position.set(0, 1.3, -8); cam.lookAt(0, 0.9, 0);
+const states = [{ speed: 0 }, { speed: 1.4 }, { seated: true }, { hand: true }, { seated: true, hand: true }];
+const list = [];
+for (let i = 0; i < states.length; i++) {
+  const a = await loadVrm(URL_); a.g.position.x = (i - 2) * 0.95 - 0.4; a.g.rotation.y = 0.25; s.add(a.g); list.push([a, { speed: 0, seated: false, hand: false, ...states[i] }]);
+  if (states[i].seated) { const seat = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.44, 0.45), new THREE.MeshStandardMaterial({ color: "#777" })); seat.position.set(a.g.position.x, 0.22, 0.1); s.add(seat); }
+}
+const b = makeAvatar({ s: 2, h: 1, c: 1, t: 1, b: 0 }); b.g.position.x = 2.7; s.add(b.g);
+for (let k = 0; k < 45; k++) for (const [a, st] of list) a.pose(1 / 30, st);
+r.render(s, cam); window.done = true;
+</script>

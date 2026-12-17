@@ -1,6 +1,6 @@
 // Nimit avatars (open source, Apache-2.0): small 3D people built from shapes in the browser — nothing to download.
 // A look is a few small numbers, shared through the room (docs/PROTOCOL.md, `look`); nobody stores it:
-//   { s: skin, h: hair style, c: hair colour, t: top colour, b: bottom colour }
+//   { s: skin, h: hair style, c: hair colour, t: top colour, b: bottom colour, vrm?: https link to your own .vrm (vrm.js) }
 // The avatar stands on its origin, faces -Z (like the viewer's camera) and animates walking, sitting and a raised hand.
 import * as THREE from "three";
 
@@ -20,6 +20,7 @@ export function cleanLook(look, seed = "") {
     const v = look && Number.isInteger(look[k]) && look[k] >= 0 && look[k] < n ? look[k] : (h = Math.imul(h ^ 0x9e37, 2654435761) >>> 0) % n;
     out[k] = v;
   }
+  if (look && typeof look.vrm === "string" && look.vrm.length <= 500 && /^https:\/\/[^\s]+$/i.test(look.vrm)) out.vrm = look.vrm;
   return out;
 }
 export function randomLook() {

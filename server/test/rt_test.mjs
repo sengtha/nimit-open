@@ -20,6 +20,12 @@ ok(a.last("welcome")?.role === "host", "first in (no HOST_KEY) is host");
 ok(b.last("welcome")?.role === "guest" && Object.keys(b.last("welcome").peers).length === 1, "second is guest and sees the host");
 ok(a.last("join")?.name === "Dara", "host sees Dara join");
 ok(JSON.stringify(a.last("join")?.look) === JSON.stringify({ s: 3, h: 4, c: 1, t: 7, b: 2 }), "Dara's avatar look is shared (unknown fields dropped)");
+{ const v = client(room, { name: "Vee", look: { s: 1, vrm: "https://example.org/me.vrm" } }); await v.ready;
+  const x = client(room, { name: "Xan", look: { s: 1, vrm: "javascript:alert(1)" } }); await x.ready; await sleep(250);
+  const j = a.all("join");
+  ok(j.find((m) => m.name === "Vee")?.look?.vrm === "https://example.org/me.vrm", "a VRM link (https) is shared");
+  ok(!j.find((m) => m.name === "Xan")?.look?.vrm, "a non-https VRM link is dropped");
+  v.ws.close(); x.ws.close(); await sleep(250); }
 
 b.send({ t: "pose", p: [1, 0, 2], r: 0.5 }); await sleep(300);
 const pz = a.last("poses"); ok(pz && Object.values(pz.d)[0][0] === 1, "poses are batched to others");

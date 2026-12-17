@@ -47,6 +47,10 @@ Use the call service you already have: Google Meet, Zoom, Teams, Webex, Jitsi…
 (`"call"`, for the whole site or one building), in the room link (`?call=https://…`), or let the host set it live.
 A **Join** button opens it in a new tab. Nimit hosts no calls.
 
+## Avatars
+Pick a built-in 3D avatar (skin tone, hair, headscarf, colours) or bring your own **VRM** avatar as a link.
+Avatars walk, sit and raise a hand. Nothing is uploaded: browsers load a VRM straight from its link.
+
 ## Privacy by design
 The building contains no personal data, no server address and no brand. Live rooms run on **your** server and keep
 nothing after everyone leaves. Nimit never sees your users.

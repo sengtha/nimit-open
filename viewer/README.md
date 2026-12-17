@@ -23,6 +23,11 @@ Netlify, GitHub Pages, your school's server); the reference server in [`../serve
 - **call** (optional, site-wide or per building): a link to your own video call (Google Meet, Zoom, Teams, Webex,
   Jitsi…). A **Join** button opens it in a new tab. Hosts can also set it live (🖥 panel), or put `?call=https://…` in
   the room link. Nimit hosts no calls: the call runs on the service you already use.
+- **avatars** (optional): `{"vrm": true, "vrm_max_mb": 20}`. People pick a built-in 3D avatar on the entry screen, or
+  paste a link to their own **VRM** avatar (the open avatar standard; free to make, e.g. in VRoid Studio). The file is
+  never uploaded to Nimit or your server: every browser in the room downloads it from that link (it must be https
+  and allow CORS), so the site hosting it sees who loads it. Set `"vrm": false` to turn VRM links off on your site.
+  People should only use avatars whose licence allows it.
 - **buildings:** GLB files made by the Nimit factory (or any GLB with the markers in [docs/FORMAT.md](../docs/FORMAT.md)).
   A building is the same file for every customer; brand and server live here, not in it.
 - **server:** `"auto"` (the reference server on the same site), `"wss://your-server/rt"` (your own server speaking
