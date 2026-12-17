@@ -36,7 +36,8 @@ The first person in is the host (they get **Screens**).
 Details: [viewer/README.md](viewer/README.md), [server/README.md](server/README.md).
 
 ## Buildings
-`viewer/buildings/standard_classroom.glb` is a sample. Custom buildings (classrooms of any size and layout, offices,
+`viewer/buildings/standard_classroom.glb` and `standard_classroom_realistic.glb` (the same room with real wood,
+oak and plaster textures, CC0 from Poly Haven) are samples. Custom buildings (classrooms of any size and layout, offices,
 halls, your branding, export to other platforms) are made by the Nimit building factory, a paid service. Any glTF
 file with the markers in [docs/FORMAT.md](docs/FORMAT.md) works too.
 
