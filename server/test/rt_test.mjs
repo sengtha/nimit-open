@@ -15,10 +15,11 @@ function client(room, hello) {
 }
 const room = "test" + Date.now();
 const a = client(room, { name: "Teacher", key: process.env.HOST_KEY || "" }); await a.ready; await sleep(200);
-const b = client(room, { name: "Dara" }); await b.ready; await sleep(200);
+const b = client(room, { name: "Dara", look: { s: 3, h: 4, c: 1, t: 7, b: 2, x: "<script>", t2: 999 } }); await b.ready; await sleep(200);
 ok(a.last("welcome")?.role === "host", "first in (no HOST_KEY) is host");
 ok(b.last("welcome")?.role === "guest" && Object.keys(b.last("welcome").peers).length === 1, "second is guest and sees the host");
 ok(a.last("join")?.name === "Dara", "host sees Dara join");
+ok(JSON.stringify(a.last("join")?.look) === JSON.stringify({ s: 3, h: 4, c: 1, t: 7, b: 2 }), "Dara's avatar look is shared (unknown fields dropped)");
 
 b.send({ t: "pose", p: [1, 0, 2], r: 0.5 }); await sleep(300);
 const pz = a.last("poses"); ok(pz && Object.values(pz.d)[0][0] === 1, "poses are batched to others");
@@ -49,6 +50,7 @@ ok(a.last("chat")?.text === "Hello <b>teacher</b>" && a.last("chat")?.name === "
 const c = client(room, { name: "Late" }); await c.ready; await sleep(200);
 const w = c.last("welcome");
 ok(w.screens.display_main && Object.values(w.peers).some((p) => p.seat === "P1-1" && p.hand), "late joiner gets screens, seats, hands");
+ok(Object.values(w.peers).some((p) => p.look && p.look.h === 4), "late joiner gets avatar looks");
 ok(w.call === "https://meet.google.com/abc-defg-hij", "late joiner gets the call link");
 
 for (let i = 0; i < 60; i++) b.send({ t: "pose", p: [i, 0, 0], r: 0 }); await sleep(150);

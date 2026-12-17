@@ -12,7 +12,7 @@ screen shows, raised hands, chat. Any server that speaks this can host Nimit bui
 ## Client → server
 | `t` | fields | notes |
 |---|---|---|
-| `hello` | `v: 1`, `name`, `key?`, `room_key?` | first message. `key` = host key → role `host`, else `guest`. `room_key` for private rooms |
+| `hello` | `v: 1`, `name`, `look?`, `key?`, `room_key?` | first message. `key` = host key → role `host`, else `guest`. `room_key` for private rooms. `look` = avatar `{s, h, c, t, b}` (small whole numbers: skin, hair, hair colour, top, bottom; see viewer/avatar.js) |
 | `pose` | `p: [x, y, z]`, `r: yaw` | position of the feet; send at most 10×/s, only when moving |
 | `sit` | `seat` | take a free seat (error `seat_taken` otherwise) |
 | `stand` | | leave your seat |
@@ -24,8 +24,8 @@ screen shows, raised hands, chat. Any server that speaks this can host Nimit bui
 ## Server → client
 | `t` | fields | notes |
 |---|---|---|
-| `welcome` | `v: 1`, `you`, `role`, `peers: {id: {name, role, p, r, seat, hand}}`, `screens: {id: src}`, `call` (url or null) | after `hello` |
-| `join` / `leave` | `id` (+ `name`, `role` on join) | |
+| `welcome` | `v: 1`, `you`, `role`, `peers: {id: {name, role, look, p, r, seat, hand}}`, `screens: {id: src}`, `call` (url or null) | after `hello` |
+| `join` / `leave` | `id` (+ `name`, `role`, `look` on join) | |
 | `poses` | `d: {id: [x, y, z, yaw]}` | batched, ≤ 10×/s, only those who moved |
 | `sit` / `stand` | `id`, `seat` | |
 | `screen` | `id`, `src`, `by` | |

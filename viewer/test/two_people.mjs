@@ -12,7 +12,7 @@ const room = "e2e" + Date.now();
 async function person(name) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   page.on("pageerror", (e) => { console.log(`[${name}] pageerror`, e.message); fails++; });
-  await page.addInitScript(() => { window.__test = true; });
+  await page.addInitScript((n) => { window.__test = true; if (n === "Dara") localStorage.setItem("nimit_look", JSON.stringify({ s: 4, h: 4, c: 0, t: 2, b: 1 })); }, name);
   if (SLIDE) await page.route("**/test-slide.png", (r) => r.fulfill({ body: fs.readFileSync(SLIDE), contentType: "image/png" }));
   await page.goto(`${BASE}/?b=standard_classroom&room=${room}&name=${name}`);
   await page.waitForFunction(() => window.__viewer && window.__viewer.net.you, null, { timeout: 60000 });
@@ -62,6 +62,7 @@ await Bp.click("#b-hand"); await Bp.click("#b-chat"); await Bp.fill("#say", "Hel
 const chat = await A.evaluate(() => document.getElementById("log").textContent);
 ok(chat.includes("Dara: Hello teacher"), "chat reaches the host");
 ok(await A.evaluate(() => [...window.__viewer.net.peers.values()][0].hand), "raised hand reaches the host");
+ok(await A.evaluate(() => { const p = [...window.__viewer.net.peers.values()][0]; return p.look.h === 4 && p.look.s === 4 && p.av.g.children.length === 3 && typeof p.av.pose === "function"; }), "host sees Dara's chosen avatar (headscarf, skin 4)");
 // host goes back to the front and turns toward Dara
 await A.evaluate(() => { const v = window.__viewer; const t = v.M.spawns.find((s) => s.role === "teacher"); v.rig.position.set(t.pos.x - 1.2, 1.6, t.pos.z - 0.9); const d = [...v.net.peers.values()][0].g.position;
   v.rig.rotation.y = Math.atan2(-(d.x - v.rig.position.x), -(d.z - v.rig.position.z)); v.camera.rotation.x = -0.12; });

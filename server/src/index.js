@@ -34,6 +34,14 @@ export default {
 const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n);
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0);
 
+// An avatar look (viewer/avatar.js): a few small whole numbers, nothing else gets through.
+function cleanLook(l) {
+  if (!l || typeof l !== "object") return null;
+  const out = {};
+  for (const k of ["s", "h", "c", "t", "b"]) if (Number.isInteger(l[k]) && l[k] >= 0 && l[k] < 32) out[k] = l[k];
+  return Object.keys(out).length ? out : null;
+}
+
 export class Room {
   constructor(state, env) {
     this.env = env;
@@ -72,12 +80,12 @@ export class Room {
     if (this.peers.size >= Number(this.env.MAX_PEERS || 60)) { this.err(ws, "room_full", "the room is full"); ws.close(1008, "room_full"); return null; }
     const id = "u" + this.next++;
     const role = this.env.HOST_KEY && m.key === this.env.HOST_KEY ? "host" : (!this.env.HOST_KEY && this.peers.size === 0 ? "host" : "guest");
-    const p = { ws, name: clean(m.name, 40) || "Guest " + id.slice(1), role, p: [0, 0, 0], r: 0, seat: null, hand: false, last: 0, n: 0 };
+    const p = { ws, name: clean(m.name, 40) || "Guest " + id.slice(1), role, look: cleanLook(m.look), p: [0, 0, 0], r: 0, seat: null, hand: false, last: 0, n: 0 };
     const peers = {};
-    for (const [pid, q] of this.peers) peers[pid] = { name: q.name, role: q.role, p: q.p, r: q.r, seat: q.seat, hand: q.hand };
+    for (const [pid, q] of this.peers) peers[pid] = { name: q.name, role: q.role, look: q.look, p: q.p, r: q.r, seat: q.seat, hand: q.hand };
     this.peers.set(id, p);
     this.send(ws, { t: "welcome", v: 1, you: id, role, peers, screens: this.screens, call: this.call });
-    this.all({ t: "join", id, name: p.name, role }, id);
+    this.all({ t: "join", id, name: p.name, role, look: p.look }, id);
     return id;
   }
 

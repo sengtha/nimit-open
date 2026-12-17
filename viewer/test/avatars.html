@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Avatar line-up</title>
+<style>body{margin:0;background:#e9e6df}</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+ "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<script type="module">
+// Visual check of viewer/avatar.js: every hair style and skin tone; standing, walking, seated, hand up.
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { makeAvatar } from "../avatar.js";
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1400, 560); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+const s = new THREE.Scene(); s.background = new THREE.Color("#e9e6df");
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.6;
+s.add(new THREE.HemisphereLight(0xffffff, 0x6b6258, 1.0)); const d = new THREE.DirectionalLight(0xfff3e0, 1.4); d.position.set(3, 6, -5); s.add(d);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 10), new THREE.MeshStandardMaterial({ color: "#cdbfa8" })); floor.rotation.x = -Math.PI / 2; s.add(floor);
+const cam = new THREE.PerspectiveCamera(28, 1400 / 560, 0.1, 100); cam.position.set(0, 1.4, -9.5); cam.lookAt(0, 0.95, 0);
+const states = [];
+const looks = [
+  { s: 0, h: 0, c: 0, t: 0, b: 0 }, { s: 1, h: 1, c: 2, t: 1, b: 1 }, { s: 2, h: 2, c: 1, t: 2, b: 2 }, { s: 3, h: 3, c: 0, t: 3, b: 0 },
+  { s: 4, h: 4, c: 0, t: 4, b: 3 }, { s: 5, h: 5, c: 5, t: 5, b: 4 }, { s: 2, h: 0, c: 3, t: 6, b: 0 }, { s: 4, h: 1, c: 0, t: 7, b: 1 },
+  { s: 1, h: 3, c: 4, t: 8, b: 2 }, { s: 3, h: 2, c: 0, t: 9, b: 3 },
+];
+looks.forEach((L, i) => {
+  const a = makeAvatar(L); a.g.position.x = (i - 4.5) * 0.85; a.g.rotation.y = i % 2 ? 0.35 : -0.35; s.add(a.g);
+  const st = { speed: i === 2 || i === 7 ? 1.4 : 0, seated: i === 5 || i === 8, hand: i === 3 || i === 8 };
+  if (st.seated) { const seat = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.44, 0.45), new THREE.MeshStandardMaterial({ color: "#777" })); seat.position.set(a.g.position.x, 0.22, 0.1); s.add(seat); }
+  states.push([a, st]);
+});
+for (let k = 0; k < 40; k++) for (const [a, st] of states) a.pose(1 / 30, st);
+r.render(s, cam); window.done = true;
+</script>

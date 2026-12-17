@@ -8,6 +8,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { VRButton } from "three/addons/webxr/VRButton.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { makeAvatar, cleanLook, randomLook, SKIN, HAIR, HAIR_COLOR, TOP } from "./avatar.js";
 
 const $ = (id) => document.getElementById(id);
 const MOBILE = matchMedia("(pointer: coarse)").matches;
@@ -22,6 +23,8 @@ const S = Object.assign({
   offline: "Reconnecting…", say: "Say something…", all_screens: "All screens", you: "you", host: "host", joined: "joined",
   left: "left", seat_taken: "That seat is taken", not_host: "Only the host can change screens", room_full: "The room is full",
   room_key: "This room is private", hand_up: "raised a hand", join: "Join", call: "call", call_link: "Call link", set: "Set",
+  your_look: "Your look", hair_short: "Short hair", hair_long: "Long hair", hair_bun: "Bun", hair_curly: "Curly",
+  hair_scarf: "Headscarf", hair_none: "No hair", random: "Random",
   call_set: "Call link updated", call_removed: "Call link removed", bad_call: "Use an https:// call link",
   help_pc: "Click to look · W A S D to walk · E to act", help_phone: "Joystick to walk · drag to look",
 }, CFG.strings || {});
@@ -108,6 +111,30 @@ const net = { ws: null, you: null, role: "guest", room: "", peers: new Map(), sc
 const params = new URLSearchParams(location.search);
 // don't overwrite what someone typed while the page was still loading
 if (!$("name").value) $("name").value = params.get("name") || localStorage.getItem("nimit_name") || "";
+
+// ---------------------------------------------------------------- your look (kept in this browser only)
+let myLook = (() => { try { return cleanLook(JSON.parse(localStorage.getItem("nimit_look")), Math.random()); } catch { return randomLook(); } })();
+const lookR = new THREE.WebGLRenderer({ canvas: $("lookcv"), antialias: true, alpha: true });
+lookR.outputColorSpace = THREE.SRGBColorSpace; lookR.toneMapping = THREE.ACESFilmicToneMapping;
+const lookS = new THREE.Scene(), lookC = new THREE.PerspectiveCamera(24, 156 / 236, 0.1, 20);
+lookC.position.set(0.9, 1.25, -4.2); lookC.lookAt(0, 0.92, 0);
+lookS.add(new THREE.HemisphereLight(0xffffff, 0x6b6258, 1.3)); const lookD = new THREE.DirectionalLight(0xffffff, 1.6); lookD.position.set(2, 4, -4); lookS.add(lookD);
+let lookAv = null;
+function setLook(L) {
+  myLook = cleanLook(L); localStorage.setItem("nimit_look", JSON.stringify(myLook));
+  if (lookAv) lookS.remove(lookAv.g);
+  lookAv = makeAvatar(myLook); lookAv.g.rotation.y = 0.35; lookS.add(lookAv.g); lookR.render(lookS, lookC);
+  for (const [k, box] of [["s", "lk-s"], ["c", "lk-c"], ["t", "lk-t"]]) [...$(box).children].forEach((b, i) => b.classList.toggle("on", i === myLook[k]));
+  $("lk-h").value = myLook.h;
+}
+for (const [k, box, colors] of [["s", "lk-s", SKIN], ["c", "lk-c", HAIR_COLOR], ["t", "lk-t", TOP]])
+  colors.forEach((c, i) => { const b = document.createElement("button"); b.style.background = c; b.setAttribute("aria-label", `${k}${i}`);
+    b.onclick = () => setLook({ ...myLook, [k]: i }); $(box).appendChild(b); });
+HAIR.forEach((h, i) => { const o = document.createElement("option"); o.value = i; o.textContent = S["hair_" + h] || h; $("lk-h").appendChild(o); });
+$("lk-h").onchange = () => setLook({ ...myLook, h: Number($("lk-h").value) });
+$("lk-r").onclick = () => setLook(randomLook()); $("lk-r").title = S.random;
+$("look").title = S.your_look;
+setLook(myLook);
 if (!$("room").value) $("room").value = params.get("room") || "";
 for (const b of CFG.buildings || []) {
   const el = document.createElement("button"); el.className = "bld";
@@ -205,7 +232,7 @@ function connect() {
   let ws;
   try { ws = new WebSocket(url); } catch { net.solo = true; status(S.solo); hostUI(); return; }
   net.ws = ws;
-  ws.onopen = () => { net.tries = 0; send({ t: "hello", v: 1, name: $("name").value.trim(), key: params.get("key") || undefined, room_key: params.get("room_key") || undefined }); };
+  ws.onopen = () => { net.tries = 0; send({ t: "hello", v: 1, name: $("name").value.trim(), look: myLook, key: params.get("key") || undefined, room_key: params.get("room_key") || undefined }); };
   ws.onmessage = (e) => { try { onMsg(JSON.parse(e.data)); } catch (err) { console.warn(err); } };
   ws.onclose = () => {
     if (!bld || net.ws !== ws) return;
@@ -258,28 +285,26 @@ function label(text, bg = "rgba(16,20,24,.85)", fg = "#fff") {
 }
 function addPeer(id, p) {
   if (id === net.you || net.peers.has(id)) return;
-  const color = new THREE.Color().setHSL(hue(id + p.name), 0.55, 0.55), mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...litByEnv() });
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.7, 4, 12), mat); body.position.y = 0.6;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe2b48c, roughness: 0.7, ...litByEnv() })); head.position.y = 1.32;
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.1), mat); nose.position.set(0, 1.32, -0.15);   // shows which way they face
-  const tag = label(p.role === "host" ? `${p.name} · ${S.host}` : p.name); tag.position.y = 1.72;
-  const handSprite = label("✋", "rgba(255,210,80,.95)", "#111"); handSprite.scale.set(0.45, 0.1, 1); handSprite.position.y = 1.95; handSprite.visible = !!p.hand;
-  g.add(body, head, nose, tag, handSprite); scene.add(g);
+  const look = cleanLook(p.look, id + p.name), av = makeAvatar(look, litByEnv());
+  const g = av.g;
+  const tag = label(p.role === "host" ? `${p.name} · ${S.host}` : p.name); tag.position.y = 1.98;
+  const handSprite = label("✋", "rgba(255,210,80,.95)", "#111"); handSprite.scale.set(0.45, 0.1, 1); handSprite.position.y = 2.2; handSprite.visible = !!p.hand;
+  g.add(tag, handSprite); scene.add(g);
   const pos = new THREE.Vector3(...(p.p || [0, 0, 0]));
   g.position.copy(pos);
-  net.peers.set(id, { name: p.name, role: p.role, g, body, head, nose, tag, to: pos.clone(), r: p.r || 0, seat: p.seat || null, hand: !!p.hand, handSprite });
+  net.peers.set(id, { name: p.name, role: p.role, look, g, av, tag, to: pos.clone(), last: pos.clone(), speed: 0, r: p.r || 0, seat: p.seat || null, hand: !!p.hand, handSprite });
   peopleUI();
 }
 function updatePeers(dt) {
   for (const p of net.peers.values()) {
     const s = p.seat && M.seats.get(p.seat);
-    const target = s ? s.pos : p.to, r = s ? s.yaw : p.r, sit = s ? -0.45 : 0;
+    const target = s ? s.pos : p.to, r = s ? s.yaw : p.r, sit = s ? -0.43 : 0;
     p.g.position.lerp(target, Math.min(1, dt * 8));
     p.g.rotation.y += ((r - p.g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
-    p.body.position.y += (0.6 + sit * 0.6 - p.body.position.y) * Math.min(1, dt * 8);
-    for (const o of [p.head, p.nose]) o.position.y += (1.32 + sit - o.position.y) * Math.min(1, dt * 8);
-    p.tag.position.y = 1.72 + sit; p.handSprite.position.y = 1.95 + sit;
+    const v = dt > 0 ? Math.hypot(p.g.position.x - p.last.x, p.g.position.z - p.last.z) / dt : 0;
+    p.speed += (v - p.speed) * Math.min(1, dt * 6); p.last.copy(p.g.position);
+    p.av.pose(dt, { speed: p.speed, seated: !!s, hand: p.hand });
+    p.tag.position.y = 1.98 + sit; p.handSprite.position.y = 2.2 + sit;
   }
 }
 function peopleUI() {
