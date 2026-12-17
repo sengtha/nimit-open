@@ -21,7 +21,8 @@ const S = Object.assign({
   show: "Show", clear: "Clear", loading: "Loading…", sit: "Sit", stand: "Stand up", solo: "On your own", online: "Live",
   offline: "Reconnecting…", say: "Say something…", all_screens: "All screens", you: "you", host: "host", joined: "joined",
   left: "left", seat_taken: "That seat is taken", not_host: "Only the host can change screens", room_full: "The room is full",
-  room_key: "This room is private", hand_up: "raised a hand",
+  room_key: "This room is private", hand_up: "raised a hand", join: "Join", call: "call", call_link: "Call link", set: "Set",
+  call_set: "Call link updated", call_removed: "Call link removed", bad_call: "Use an https:// call link",
   help_pc: "Click to look · W A S D to walk · E to act", help_phone: "Joystick to walk · drag to look",
 }, CFG.strings || {});
 const B = CFG.brand || {};
@@ -64,7 +65,7 @@ addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; cam
 const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/"));
 
 // ---------------------------------------------------------------- state
-let bld = null, world = null, solids = [], yaw = 0, pitch = 0, eye = 1.6, seated = null;
+let bld = null, world = null, solids = [], yaw = 0, pitch = 0, eye = 1.6, seated = null, call = null;
 const M = { spawns: [], seats: new Map(), screens: new Map(), hotspots: [], overlays: {} };   // markers found in the building
 const keys = new Set(), joy = { x: 0, y: 0 };
 const net = { ws: null, you: null, role: "guest", room: "", peers: new Map(), screens: {}, tries: 0, solo: true, lastSent: null };
@@ -84,6 +85,7 @@ if (params.get("b")) { const b = (CFG.buildings || []).find((x) => x.id === para
 
 async function enter(b) {
   bld = b; localStorage.setItem("nimit_name", $("name").value.trim());
+  setCall(params.get("call") || b.call || CFG.call || null);
   net.room = ($("room").value.trim() || b.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || b.id;
   $("menu").style.display = "none"; $("load").style.display = "flex";
   const gltf = await loader.loadAsync(b.glb, (e) => { if (e.total) $("pct").textContent = Math.round((100 * e.loaded) / e.total) + "%"; });
@@ -148,7 +150,7 @@ function leave() {
   if (net.ws) { net.ws.onclose = null; net.ws.close(); } net.ws = null;
   for (const p of net.peers.values()) scene.remove(p.g); net.peers.clear(); net.screens = {};
   Object.assign(net, { you: null, role: "guest", tries: 0, solo: true, lastSent: null });
-  if (world) scene.remove(world); world = null; bld = null; seated = null;
+  if (world) scene.remove(world); world = null; bld = null; seated = null; setCall(null);
   for (const id of ["hud", "help", "joy", "act", "p-chat", "p-people", "p-screens"]) $(id).style.display = "none";
   $("menu").style.display = "flex"; showVR(false); history.replaceState(null, "", location.pathname);
 }
@@ -186,6 +188,7 @@ function onMsg(m) {
       net.solo = false; net.you = m.you; net.role = m.role; status(S.online); hostUI();
       for (const [id, p] of Object.entries(m.peers || {})) addPeer(id, p);
       for (const [id, src] of Object.entries(m.screens || {})) showScreen(id, src);
+      if (m.call !== undefined) setCall(m.call || params.get("call") || bld.call || CFG.call || null);
       net.lastSent = null; if (seated) send({ t: "sit", seat: seated.id });
       break;
     case "join": addPeer(m.id, m); log(null, `${m.name} ${S.joined}`); break;
@@ -194,6 +197,7 @@ function onMsg(m) {
     case "sit": { if (m.id === net.you) break; const p = net.peers.get(m.id); if (p) { p.seat = m.seat; } if (seated && seated.id === m.seat) stand(); break; }
     case "stand": { const p = net.peers.get(m.id); if (p) p.seat = null; break; }
     case "screen": showScreen(m.id, m.src); break;
+    case "call": setCall(m.url || params.get("call") || bld.call || CFG.call || null, true); break;
     case "hand": { const p = net.peers.get(m.id); if (p) { p.hand = m.up; p.handSprite.visible = m.up; peopleUI(); if (m.up) toast(`✋ ${p.name} ${S.hand_up}`); }
                    if (m.id === net.you) $("b-hand").classList.toggle("on", m.up); break; }
     case "chat": log(m.id === net.you ? S.you : m.name, m.text); break;
@@ -252,7 +256,37 @@ function peopleUI() {
 }
 
 // ---------------------------------------------------------------- screens: images and videos on nimit_screen surfaces
-function hostUI() { $("b-screens").hidden = !(net.role === "host" || net.solo || CFG.guests_can_change_screens) || !M.screens.size; peopleUI(); }
+function hostUI() {
+  const host = net.role === "host" || net.solo;
+  $("b-screens").hidden = !(host || (CFG.guests_can_change_screens && M.screens.size));
+  for (const id of ["scr", "src", "show"]) $(id).style.display = M.screens.size ? "" : "none";
+  $("clear").parentElement.style.display = M.screens.size ? "" : "none";
+  for (const id of ["callsrc", "callset"]) $(id).parentElement.style.display = host ? "" : "none";
+  document.querySelector('#p-screens h3[data-s="call_link"]').style.display = host ? "" : "none";
+  peopleUI();
+}
+
+// ---------------------------------------------------------------- video call (the school's own Meet / Zoom / Teams / Jitsi…)
+// Nimit hosts no calls: the room only carries a link, which opens the school's own service in a new tab.
+// Sources, last wins: config.json "call" (whole site) → building "call" → ?call= in the URL → the host, live.
+const CALLS = [[/(^|\.)meet\.google\.com$/, "Google Meet"], [/(^|\.)zoom\.(us|com)$/, "Zoom"],
+  [/(^|\.)teams\.(microsoft|live)\.com$/, "Teams"], [/(^|\.)webex\.com$/, "Webex"], [/(^|\.)(meet\.jit\.si|8x8\.vc)$|jitsi/, "Jitsi"],
+  [/(^|\.)whereby\.com$/, "Whereby"]];
+function callName(url) { try { const h = new URL(url).hostname; for (const [re, n] of CALLS) if (re.test(h)) return n; } catch {} return S.call; }
+function okCall(url) { try { return new URL(url).protocol === "https:"; } catch { return false; } }
+
+function setCall(url, note) {
+  call = url && okCall(url) ? url : null;
+  $("b-call").hidden = !call; $("calltxt").textContent = call ? `${S.join} ${callName(call)}` : "";
+  $("b-call").title = call || ""; if (call) $("callsrc").value = call;
+  if (note) toast(call ? `📞 ${S.call_set}` : S.call_removed);
+}
+$("b-call").onclick = () => call && window.open(call, "_blank", "noopener");
+$("callset").onclick = () => {
+  const url = $("callsrc").value.trim(); if (!okCall(url)) { toast(S.bad_call); return; }
+  if (net.solo) setCall(url, true); else send({ t: "call", url });
+};
+$("callclear").onclick = () => { $("callsrc").value = ""; if (net.solo) setCall(null, true); else send({ t: "call", url: null }); };
 function showScreen(id, src) {
   net.screens[id] = src;
   const s = M.screens.get(id); if (!s) return;

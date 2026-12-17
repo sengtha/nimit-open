@@ -20,6 +20,9 @@ Netlify, GitHub Pages, your school's server); the reference server in [`../serve
 ```
 - **Any language:** override any text in `strings` (all keys: the `S` object at the top of `viewer.js`). Text is drawn
   by the browser, so every script works: Khmer, Thai, Arabic, Chinese, Hindi…
+- **call** (optional, site-wide or per building): a link to your own video call (Google Meet, Zoom, Teams, Webex,
+  Jitsi…). A **Join** button opens it in a new tab. Hosts can also set it live (🖥 panel), or put `?call=https://…` in
+  the room link. Nimit hosts no calls: the call runs on the service you already use.
 - **buildings:** GLB files made by the Nimit factory (or any GLB with the markers in [docs/FORMAT.md](../docs/FORMAT.md)).
   A building is the same file for every customer; brand and server live here, not in it.
 - **server:** `"auto"` (the reference server on the same site), `"wss://your-server/rt"` (your own server speaking

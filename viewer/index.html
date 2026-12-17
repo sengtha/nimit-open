@@ -80,7 +80,7 @@
 <div id="hud">
   <div class="row"><img id="hlogo" alt="" hidden><span class="pill" id="title"></span><span class="pill" id="status"></span></div>
   <div class="row">
-    <button class="pill" id="b-hand">✋</button><button class="pill" id="b-chat" data-s="chat"></button>
+    <button class="pill" id="b-call" hidden>📞 <span id="calltxt"></span></button><button class="pill" id="b-hand">✋</button><button class="pill" id="b-chat" data-s="chat"></button>
     <button class="pill" id="b-people">👥 <span id="count">1</span></button><button class="pill" id="b-screens" hidden>🖥</button>
     <button class="pill" id="b-leave" aria-label="Leave">✕</button>
   </div>
@@ -88,7 +88,9 @@
 <div class="panel" id="p-chat"><h3 data-s="chat"></h3><div id="log"></div><input id="say" maxlength="500"></div>
 <div class="panel" id="p-people"><h3 data-s="people"></h3><div id="people"></div></div>
 <div class="panel" id="p-screens"><h3 data-s="screens"></h3><select id="scr"></select>
-  <input id="src" placeholder="https://…/slide.png  ·  .mp4"><div class="btns"><button id="show" data-s="show"></button><button id="clear" data-s="clear"></button></div></div>
+  <input id="src" placeholder="https://…/slide.png  ·  .mp4"><div class="btns"><button id="show" data-s="show"></button><button id="clear" data-s="clear"></button></div>
+  <h3 data-s="call_link"></h3><input id="callsrc" placeholder="https://meet.google.com/…  ·  zoom.us/j/…  ·  meet.jit.si/…">
+  <div class="btns"><button id="callset" data-s="set"></button><button id="callclear" data-s="clear"></button></div></div>
 <button id="act"></button>
 <div class="pill" id="toast"></div>
 <div class="pill" id="help"></div>

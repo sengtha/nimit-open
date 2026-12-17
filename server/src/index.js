@@ -39,6 +39,7 @@ export class Room {
     this.env = env;
     this.peers = new Map();      // id -> {ws, name, role, p, r, seat, hand, last, n}
     this.screens = {};           // screen id -> src
+    this.call = null;            // the host's video-call link (their own Meet / Zoom / Jitsi…); memory only
     this.moved = new Set();
     this.timer = null;
     this.next = 1;
@@ -75,7 +76,7 @@ export class Room {
     const peers = {};
     for (const [pid, q] of this.peers) peers[pid] = { name: q.name, role: q.role, p: q.p, r: q.r, seat: q.seat, hand: q.hand };
     this.peers.set(id, p);
-    this.send(ws, { t: "welcome", v: 1, you: id, role, peers, screens: this.screens });
+    this.send(ws, { t: "welcome", v: 1, you: id, role, peers, screens: this.screens, call: this.call });
     this.all({ t: "join", id, name: p.name, role }, id);
     return id;
   }
@@ -103,6 +104,12 @@ export class Room {
         if (src && !/^https:\/\//i.test(src) && !src.startsWith("/")) return this.err(me.ws, "bad_src", "use an https:// URL");
         if (src) this.screens[sid] = src; else delete this.screens[sid];
         this.all({ t: "screen", id: sid, src, by: id }); return;
+      }
+      case "call": {
+        if (me.role !== "host") return this.err(me.ws, "not_host", "only hosts set the call link");
+        const url = m.url ? clean(m.url, 2000) : null;
+        if (url && !/^https:\/\/[^\s]+$/i.test(url)) return this.err(me.ws, "bad_src", "use an https:// URL");
+        this.call = url; this.all({ t: "call", url, by: id }); return;
       }
       case "hand":
         me.hand = !!m.up; this.all({ t: "hand", id, up: me.hand }); return;

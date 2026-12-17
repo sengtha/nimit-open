@@ -41,6 +41,11 @@ oak and plaster textures, CC0 from Poly Haven) are samples. Custom buildings (cl
 halls, your branding, export to other platforms) are made by the Nimit building factory, a paid service. Any glTF
 file with the markers in [docs/FORMAT.md](docs/FORMAT.md) works too.
 
+## Video calls
+Use the call service you already have: Google Meet, Zoom, Teams, Webex, Jitsi… Put its link in `viewer/config.json`
+(`"call"`, for the whole site or one building), in the room link (`?call=https://…`), or let the host set it live.
+A **Join** button opens it in a new tab. Nimit hosts no calls.
+
 ## Privacy by design
 The building contains no personal data, no server address and no brand. Live rooms run on **your** server and keep
 nothing after everyone leaves. Nimit never sees your users.

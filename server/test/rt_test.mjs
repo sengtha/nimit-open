@@ -35,6 +35,13 @@ ok(b.last("screen")?.src === "https://example.org/slide.png", "host changes a sc
 a.send({ t: "screen", id: "display_main", src: "javascript:alert(1)" }); await sleep(150);
 ok(a.last("error")?.code === "bad_src", "non-https screen sources are refused");
 
+b.send({ t: "call", url: "https://meet.google.com/abc-defg-hij" }); await sleep(150);
+ok(b.last("error")?.code === "not_host", "guests can't set the call link");
+a.send({ t: "call", url: "http://zoom.us/j/1" }); await sleep(150);
+ok(a.last("error")?.code === "bad_src", "non-https call links are refused");
+a.send({ t: "call", url: "https://meet.google.com/abc-defg-hij" }); await sleep(150);
+ok(b.last("call")?.url === "https://meet.google.com/abc-defg-hij", "host's call link reaches everyone");
+
 b.send({ t: "hand", up: true }); b.send({ t: "chat", text: "Hello <b>teacher</b>\u0007" }); await sleep(150);
 ok(a.last("hand")?.up === true, "raised hand reaches the host");
 ok(a.last("chat")?.text === "Hello <b>teacher</b>" && a.last("chat")?.name === "Dara", "chat relayed (control chars stripped)");
@@ -42,6 +49,7 @@ ok(a.last("chat")?.text === "Hello <b>teacher</b>" && a.last("chat")?.name === "
 const c = client(room, { name: "Late" }); await c.ready; await sleep(200);
 const w = c.last("welcome");
 ok(w.screens.display_main && Object.values(w.peers).some((p) => p.seat === "P1-1" && p.hand), "late joiner gets screens, seats, hands");
+ok(w.call === "https://meet.google.com/abc-defg-hij", "late joiner gets the call link");
 
 for (let i = 0; i < 60; i++) b.send({ t: "pose", p: [i, 0, 0], r: 0 }); await sleep(150);
 ok(b.last("error")?.code === "too_fast", "flooding is limited");

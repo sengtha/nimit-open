@@ -1,0 +1,30 @@
+// End-to-end: the video-call link (the school's own Meet / Zoom / Jitsi…). Needs a nimit-rt/1 server, e.g. `npx wrangler dev` in server/.
+//   node viewer/test/call_link.mjs [http://127.0.0.1:8787]
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const BASE = process.argv[2] || "http://127.0.0.1:8787";
+let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
+const b = await chromium.launch({ proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1,localhost" } : undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--ignore-certificate-errors"] });
+const room = "call" + Date.now();
+const open = async (name, q = "") => { const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  await p.addInitScript(() => { window.__test = true; }); p.on("pageerror", (e) => { console.log(name, "pageerror", e.message); fails++; });
+  await p.goto(`${BASE}/?b=standard_classroom&room=${room}&name=${name}${q}`); await p.waitForFunction(() => window.__viewer && window.__viewer.net.you, null, { timeout: 60000 }); return p; };
+const t = await open("Teacher");
+ok(await t.locator("#b-call").isHidden(), "no call link → no Join button");
+await t.click("#b-screens"); await t.fill("#callsrc", "https://meet.google.com/abc-defg-hij"); await t.click("#callset");
+await t.waitForTimeout(500);
+ok((await t.textContent("#b-call")).includes("Join Google Meet"), "host sets a Meet link → Join Google Meet");
+const s = await open("Dara");
+ok((await s.textContent("#b-call")).includes("Join Google Meet"), "a late student sees Join Google Meet");
+ok(await s.locator("#callsrc").isHidden(), "students can't edit the call link");
+const [pop] = await Promise.all([s.waitForEvent("popup"), s.click("#b-call")]);
+ok(pop.url().startsWith("https://meet.google.com/abc-defg-hij"), "Join opens the call in a new tab");
+await pop.close();
+await t.fill("#callsrc", "https://us02web.zoom.us/j/123456789"); await t.click("#callset"); await s.waitForTimeout(600);
+ok((await s.textContent("#b-call")).includes("Join Zoom"), "switch to Zoom → Join Zoom for everyone");
+await t.click("#callclear"); await s.waitForTimeout(600);
+ok(await s.locator("#b-call").isHidden(), "host clears the link → button gone");
+const u = await open("Sok", "&call=" + encodeURIComponent("https://meet.jit.si/NimitClass"));
+ok((await u.textContent("#b-call")).includes("Join Jitsi"), "?call= in the room link → Join Jitsi");
+await t.screenshot({ path: "out/call_host.png" });
+await b.close(); console.log(fails ? `${fails} FAILED` : "ALL PASS"); process.exit(fails ? 1 : 0);

@@ -17,22 +17,25 @@ screen shows, raised hands, chat. Any server that speaks this can host Nimit bui
 | `sit` | `seat` | take a free seat (error `seat_taken` otherwise) |
 | `stand` | | leave your seat |
 | `screen` | `id`, `src` (URL of an image or video, or `null` to clear) | host only (unless the server allows guests) |
+| `call` | `url` (https link to the school's own video call, or `null` to clear) | host only. Kept in memory with the room |
 | `hand` | `up: true/false` | raise / lower hand |
 | `chat` | `text` (≤ 500 chars) | |
 
 ## Server → client
 | `t` | fields | notes |
 |---|---|---|
-| `welcome` | `v: 1`, `you`, `role`, `peers: {id: {name, role, p, r, seat, hand}}`, `screens: {id: src}` | after `hello` |
+| `welcome` | `v: 1`, `you`, `role`, `peers: {id: {name, role, p, r, seat, hand}}`, `screens: {id: src}`, `call` (url or null) | after `hello` |
 | `join` / `leave` | `id` (+ `name`, `role` on join) | |
 | `poses` | `d: {id: [x, y, z, yaw]}` | batched, ≤ 10×/s, only those who moved |
 | `sit` / `stand` | `id`, `seat` | |
 | `screen` | `id`, `src`, `by` | |
+| `call` | `url`, `by` | |
 | `hand` | `id`, `up` | |
 | `chat` | `id`, `name`, `text`, `at` (ms) | |
 | `error` | `code`, `msg` | `bad_hello`, `room_key`, `room_full`, `seat_taken`, `not_host`, `too_fast` |
 
 ## Extending
 Servers may add their own message types (prefix them, e.g. `x-quiz`); viewers ignore types they don't know.
-Voice and video are not part of this protocol: connect a media service (Cloudflare Realtime, LiveKit, Jitsi…) and
-show its video on a `nimit_screen` with `screen` messages or your own extension.
+Voice and video are not part of this protocol, and Nimit hosts no calls. The `call` message carries a link to the
+school's own service (Google Meet, Zoom, Teams, Webex, Jitsi…), which viewers open in a new tab. Deeper integrations
+(call video on a `nimit_screen`, spatial audio) connect to that same service with its own SDK and the school's account.
