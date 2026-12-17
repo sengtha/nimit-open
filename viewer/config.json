@@ -12,6 +12,12 @@
  "strings": {},
  "buildings": [
   {
+   "id": "standard_classroom_baked",
+   "title": "Smart classroom (realistic lighting)",
+   "subtitle": "Baked daylight and soft shadows \u00b7 same 24-seat layout",
+   "glb": "buildings/standard_classroom_baked.glb"
+  },
+  {
    "id": "standard_classroom_realistic",
    "title": "Smart classroom (real materials)",
    "subtitle": "Wood floor \u00b7 oak furniture \u00b7 same 24-seat layout",

@@ -56,8 +56,42 @@ new MutationObserver(() => { if (!VR && vrButton.style.display !== "none") vrBut
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.55;
-scene.add(new THREE.HemisphereLight(0xffffff, 0x6b6258, 1.1));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x6b6258, 1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3e0, 1.2); sun.position.set(6, 12, 4); scene.add(sun);
+let baked = false;     // the building brings its own lighting (a nimit_lightmap): live lights only for people
+const litByEnv = () => (baked ? { envMap: scene.environment, envMapIntensity: 1.4 } : {});
+
+// Baked lighting (docs/FORMAT.md, nimit_lightmap): one image of the light falling on every surface, read with the
+// second UV set. Real-time lights then only light the avatars; the room keeps a little reflection from the sky.
+function setBaked(mk) {
+  baked = !!mk;
+  hemi.intensity = baked ? 0 : 1.1; sun.intensity = baked ? 0 : 1.2; scene.environmentIntensity = baked ? 0.18 : 0.55;
+  renderer.toneMapping = baked ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = baked ? (mk.nimit_lightmap_exposure ?? 0.8) : 1;
+}
+async function applyLightmap(root, glbUrl) {
+  let mk = null; root.traverse((o) => { if (!mk && o.userData && o.userData.nimit_lightmap) mk = o.userData; });
+  setBaked(mk);
+  if (!baked) return;
+  const tex = await new THREE.TextureLoader().loadAsync(new URL(mk.nimit_lightmap, new URL(glbUrl, location.href)).href);
+  tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.channel = mk.nimit_lightmap_uv ?? 1;
+  const gain = Math.PI * (mk.nimit_lightmap_scale || 1), done = new Map(), envDone = new Map();
+  const lit = (m) => {
+    if (!m || !m.isMeshStandardMaterial) return m;
+    if (!done.has(m)) { const c = m.clone(); c.lightMap = tex; c.lightMapIntensity = gain; done.set(m, c); }
+    return done.get(m);
+  };
+  const envLit = (m) => {                    // glass, blinds… (no lightmap): lit by the sky like the avatars
+    if (!m || !m.isMeshStandardMaterial) return m;
+    if (!envDone.has(m)) { const c = m.clone(); Object.assign(c, litByEnv()); envDone.set(m, c); }
+    return envDone.get(m);
+  };
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const f = o.geometry.attributes.uv1 ? lit : envLit;
+    o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material);
+  });
+}
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 500);
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -89,7 +123,9 @@ async function enter(b) {
   net.room = ($("room").value.trim() || b.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || b.id;
   $("menu").style.display = "none"; $("load").style.display = "flex";
   const gltf = await loader.loadAsync(b.glb, (e) => { if (e.total) $("pct").textContent = Math.round((100 * e.loaded) / e.total) + "%"; });
-  world = gltf.scene; scene.add(world); world.updateMatrixWorld(true);
+  world = gltf.scene; world.updateMatrixWorld(true);
+  await applyLightmap(world, b.glb).catch((e) => { console.warn("lightmap", e); setBaked(null); });
+  scene.add(world);
   readMarkers(world);
   const spec = (() => { try { const s = world.userData.nimit_spec; return typeof s === "string" ? JSON.parse(s) : s || {}; } catch { return {}; } })();
   const v = spec.viewer || {};
@@ -222,10 +258,10 @@ function label(text, bg = "rgba(16,20,24,.85)", fg = "#fff") {
 }
 function addPeer(id, p) {
   if (id === net.you || net.peers.has(id)) return;
-  const color = new THREE.Color().setHSL(hue(id + p.name), 0.55, 0.55), mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
+  const color = new THREE.Color().setHSL(hue(id + p.name), 0.55, 0.55), mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...litByEnv() });
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.7, 4, 12), mat); body.position.y = 0.6;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe2b48c, roughness: 0.7 })); head.position.y = 1.32;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe2b48c, roughness: 0.7, ...litByEnv() })); head.position.y = 1.32;
   const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.1), mat); nose.position.set(0, 1.32, -0.15);   // shows which way they face
   const tag = label(p.role === "host" ? `${p.name} · ${S.host}` : p.name); tag.position.y = 1.72;
   const handSprite = label("✋", "rgba(255,210,80,.95)", "#111"); handSprite.scale.set(0.45, 0.1, 1); handSprite.position.y = 1.95; handSprite.visible = !!p.hand;

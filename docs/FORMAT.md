@@ -22,6 +22,7 @@ in **Blender coordinates** (Z up); convert with `(x, y, z) → (x, z, -y)`.
 | `nimit_overlay` | decoration nodes | screen id they decorate (a built-in slide's title, bars). Hide them while that screen shows live content |
 | `nimit_device` | device roots | `camera`, `microphone`, `remote_wall`, `charging`, `vr` |
 | `nimit_pod`, `nimit_seats` | group-table roots | pod label and seat count |
+| `nimit_lightmap`, `nimit_lightmap_scale`, `nimit_lightmap_uv`, `nimit_lightmap_exposure` | one empty node (optional) | baked lighting: image file next to the GLB (relative URL), brightness scale (texel × scale = light), UV set (1 = `TEXCOORD_1`), suggested exposure. Meshes with that UV set use it in place of live lights; others (glass, screens, lights) do not |
 
 Rules: marker names never change meaning within `nimit-format/1`; new markers may be added. A building never contains
 personal data, a server address or a brand.
