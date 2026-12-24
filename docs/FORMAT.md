@@ -15,13 +15,14 @@ in **Blender coordinates** (Z up); convert with `(x, y, z) → (x, z, -y)`.
 | extra | on | meaning |
 |---|---|---|
 | `nimit_type`, `nimit_id`, `nimit_params` | every component root | what it is and how it was built |
-| `nimit_spawn` | spawn point nodes | where people appear: role `student`, `teacher`, `member` (office), `visitor`, `observer`, `remote`, `guest`, `host`… The node's front is its local +Z in glTF (Blender -Y) |
-| `nimit_seat`, `nimit_seated`, `nimit_eye` | spawn point nodes | seat label (`P1-3` = pod 1 seat 3; offices: `D2-5` desk pod 2 desk 5, `M-1` meeting room, `F-1` focus booth, `L-1` lounge, `K-1` kitchen), seated or standing, eye height (m) |
+| `nimit_spawn` | spawn point nodes | where people appear: role `student`, `teacher`, `member` (office), `couple` (wedding), `visitor`, `observer`, `remote`, `guest`, `host`… The node's front is its local +Z in glTF (Blender -Y) |
+| `nimit_seat`, `nimit_seated`, `nimit_eye` | spawn point nodes | seat label (`P1-3` = pod 1 seat 3; offices: `D2-5` desk pod 2 desk 5, `M-1` meeting room, `F-1` focus booth, `L-1` lounge, `K-1` kitchen; halls: `T3-7` table 3 seat 7, `Couple-1`), seated or standing, eye height (m) |
 | `nimit_hotspot`, `nimit_label`, `nimit_target`, `nimit_radius` | hotspot nodes | action (`info`, `open_board`, `play_video`, `join_pod`, `open_url`, `teleport`), label, target node id or URL, trigger radius (m) |
 | `nimit_screen`, `nimit_screen_size` | screen **mesh** nodes | screen id and [width, height] m. UVs are 0..1 and upright: an image or video fills it exactly |
 | `nimit_overlay` | decoration nodes | screen id they decorate (a built-in slide's title, bars). Hide them while that screen shows live content |
 | `nimit_device` | device roots | `camera`, `microphone`, `remote_wall`, `charging`, `vr`, `booth` |
 | `nimit_pod`, `nimit_seats` | group-table roots | pod label and seat count |
+| `nimit_table`, `nimit_seats` | banquet-table roots | table label and seat count |
 | `nimit_lightmap`, `nimit_lightmap_scale`, `nimit_lightmap_uv`, `nimit_lightmap_exposure` | one empty node (optional) | baked lighting: image file next to the GLB (relative URL), brightness scale (texel × scale = light), UV set (1 = `TEXCOORD_1`), suggested exposure. Meshes with that UV set use it in place of live lights; others (glass, screens, lights) do not |
 
 Rules: marker names never change meaning within `nimit-format/1`; new markers may be added. A building never contains
