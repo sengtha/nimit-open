@@ -551,4 +551,4 @@ renderer.setAnimationLoop(() => {
   }
   renderer.render(scene, camera);
 });
-window.__viewer = { rig, camera, scene, net, M, enter, sit, stand, setScreens, get seated() { return seated; } };   // for tests and integrations
+window.__viewer = { rig, camera, scene, net, M, enter, sit, stand, setScreens, face: (y) => { yaw = y; applyLook(); }, get seated() { return seated; } };   // for tests and integrations

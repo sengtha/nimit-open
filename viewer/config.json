@@ -18,6 +18,12 @@
    "glb": "buildings/standard_classroom_baked.glb"
   },
   {
+   "id": "standard_office_baked",
+   "title": "Virtual office (free)",
+   "subtitle": "24 desks \u00b7 meeting room with a shared screen \u00b7 lounge \u00b7 kitchen",
+   "glb": "buildings/standard_office_baked.glb"
+  },
+  {
    "id": "standard_classroom_realistic",
    "title": "Smart classroom (real materials)",
    "subtitle": "Wood floor \u00b7 oak furniture \u00b7 same 24-seat layout",

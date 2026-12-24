@@ -38,6 +38,8 @@ Details: [viewer/README.md](viewer/README.md), [server/README.md](server/README.
 ## Buildings
 `viewer/buildings/standard_classroom.glb` and `standard_classroom_realistic.glb` (the same room with real wood,
 oak and plaster textures, CC0 from Poly Haven) are samples, plus `standard_classroom_baked.glb` with baked daylight and soft shadows (a `nimit_lightmap`).
+`standard_office_baked.glb` is a sample virtual office (baked too): 24 desk seats, a glass meeting room with a shared
+screen, a lounge and a kitchen.
 Custom buildings (classrooms of any size and layout, offices,
 halls, your branding, export to other platforms) are made by the Nimit building factory, a paid service. Any glTF
 file with the markers in [docs/FORMAT.md](docs/FORMAT.md) works too.
