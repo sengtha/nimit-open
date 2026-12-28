@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Nimit viewer (open source, Apache-2.0): stands in for a seller's checkout in the demo store. A real store's
+     "buy" link opens the seller's own shop or order router instead; Nimit never takes the order or the payment. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo checkout</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#101418;color:#fff;font-family:system-ui,sans-serif}
+main{max-width:440px;padding:28px;border-radius:16px;background:rgba(255,255,255,.06);line-height:1.6}h1{color:#e7c07a;margin-top:0;font-size:24px}code{color:#e7c07a}</style>
+</head><body><main>
+<h1>This is where the seller's checkout opens</h1>
+<p>You chose <code id="item"></code> from shelf place <code id="slot"></code>.</p>
+<p>In a real store this link goes to the seller's own page: their web shop, a social-media shop, a QR payment link
+or an order router that picks a local supplier for your country. You pay them there.</p>
+<p>Nimit only built the shop. It never sees the order, the payment or who you are.</p>
+<p>This is a demo store with made-up goods. Nothing is for sale.</p>
+<p><a href="javascript:window.close()" style="color:#e7c07a">Close this tab</a></p>
+</main><script>const q=new URLSearchParams(location.search);document.getElementById("item").textContent=q.get("item")||"?";document.getElementById("slot").textContent=q.get("slot")||"?";</script>
+</body></html>

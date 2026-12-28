@@ -5,7 +5,7 @@
 **Live demo:** https://nimit-demo.sengtha.workers.dev: open it in two windows (or send the link to a friend), type the
 same room code, and walk in. The first person in a room is its host.
 
-Nimit makes virtual buildings: classrooms, offices, halls and more. This repository holds the open parts that make a
+Nimit makes virtual buildings: classrooms, offices, stores, halls and more. This repository holds the open parts that make a
 Nimit building usable by anyone, anywhere:
 
 | | |
@@ -40,6 +40,9 @@ Details: [viewer/README.md](viewer/README.md), [server/README.md](server/README.
 oak and plaster textures, CC0 from Poly Haven) are samples, plus `standard_classroom_baked.glb` with baked daylight and soft shadows (a `nimit_lightmap`).
 `standard_office_baked.glb` is a sample virtual office (baked too): 24 desk seats, a glass meeting room with a shared
 screen, a lounge and a kitchen.
+`standard_store_baked.glb` is a sample store: shelves, tables and window podiums with 238 product slots. The seller's
+catalogue (`standard_store.products.json`, made-up goods) puts products in them; Buy opens the seller's own page
+(here `checkout-demo.html`). The viewer takes no order or payment. Format: [docs/FORMAT.md](docs/FORMAT.md#products-stores).
 Custom buildings (classrooms of any size and layout, offices,
 halls, your branding, export to other platforms) are made by the Nimit building factory, a paid service. Any glTF
 file with the markers in [docs/FORMAT.md](docs/FORMAT.md) works too.

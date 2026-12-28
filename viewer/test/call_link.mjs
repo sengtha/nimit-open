@@ -2,9 +2,10 @@
 //   node viewer/test/call_link.mjs [http://127.0.0.1:8787]
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
+import { withMirror } from "./cdn_mirror.mjs";
 const BASE = process.argv[2] || "http://127.0.0.1:8787";
 let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
-const b = await chromium.launch({ proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1,localhost" } : undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--ignore-certificate-errors"] });
+const b = withMirror(await chromium.launch({ proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1,localhost" } : undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--ignore-certificate-errors"] }));
 const room = "call" + Date.now();
 const open = async (name, q = "") => { const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   await p.addInitScript(() => { window.__test = true; }); p.on("pageerror", (e) => { console.log(name, "pageerror", e.message); fails++; });

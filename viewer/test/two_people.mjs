@@ -2,12 +2,13 @@
 //   node viewer/test/two_people.mjs [http://127.0.0.1:8787] [out_dir] [slide.png]
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");   // the preinstalled (global) Playwright
+import { withMirror } from "./cdn_mirror.mjs";
 import fs from "node:fs";
 const BASE = process.argv[2] || "http://127.0.0.1:8787", OUT = process.argv[3] || "out/viewer_test", SLIDE = process.argv[4];
 fs.mkdirSync(OUT, { recursive: true });
 let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = withMirror(await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }));
 const room = "e2e" + Date.now();
 async function person(name) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });

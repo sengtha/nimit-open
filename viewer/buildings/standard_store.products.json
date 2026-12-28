@@ -1,0 +1,624 @@
+{
+ "_note": "Demo catalogue: made-up goods, no real seller. Buy opens a demo page.",
+ "seller": "Phsar Nimit (demo)",
+ "currency": "USD",
+ "buy": "../checkout-demo.html?item={sku}&slot={slot}",
+ "items": {
+  "W-1": {
+   "sku": "silk",
+   "name": "Silk Scarf",
+   "price": 32.0,
+   "image": "store_products/silk.svg",
+   "about": "Hand-woven silk, natural dyes. 180 x 45 cm.",
+   "origin": "Takeo, Cambodia"
+  },
+  "W-2": {
+   "sku": "basket",
+   "name": "Rattan Basket",
+   "price": 14.0,
+   "image": "store_products/basket.svg",
+   "about": "Woven rattan basket with handles, 30 cm.",
+   "origin": "Siem Reap, Cambodia"
+  },
+  "T1-1": {
+   "sku": "krama",
+   "name": "Cotton Krama",
+   "price": 7.0,
+   "image": "store_products/krama.svg",
+   "about": "Hand-woven checked cotton scarf, 160 x 60 cm.",
+   "origin": "Takeo, Cambodia"
+  },
+  "T1-2": {
+   "sku": "silk",
+   "name": "Silk Scarf",
+   "price": 32.0,
+   "image": "store_products/silk.svg",
+   "about": "Hand-woven silk, natural dyes. 180 x 45 cm.",
+   "origin": "Takeo, Cambodia"
+  },
+  "T1-3": {
+   "sku": "krama",
+   "name": "Cotton Krama",
+   "price": 7.0,
+   "image": "store_products/krama.svg",
+   "about": "Hand-woven checked cotton scarf, 160 x 60 cm.",
+   "origin": "Takeo, Cambodia"
+  },
+  "T1-4": {
+   "sku": "notebook",
+   "name": "Palm Notebook",
+   "price": 4.5,
+   "image": "store_products/notebook.svg",
+   "about": "Notebook with a palm-leaf cover, 80 pages.",
+   "origin": "Cambodia"
+  },
+  "T2-1": {
+   "sku": "pepper",
+   "name": "Black Pepper",
+   "price": 6.5,
+   "image": "store_products/pepper.svg",
+   "about": "Whole black peppercorns, sun dried. 100 g glass jar.",
+   "origin": "Kampot province, Cambodia"
+  },
+  "T2-2": {
+   "sku": "honey",
+   "name": "Wild Honey",
+   "price": 9.0,
+   "image": "store_products/honey.svg",
+   "about": "Forest honey from wild hives. 250 ml.",
+   "origin": "Mondulkiri, Cambodia"
+  },
+  "T2-3": {
+   "sku": "palm_sugar",
+   "name": "Palm Sugar",
+   "price": 3.9,
+   "image": "store_products/palm_sugar.svg",
+   "about": "Pure sugar-palm sugar in soft cakes. 500 g.",
+   "origin": "Kampong Speu, Cambodia"
+  },
+  "T2-4": {
+   "sku": "coffee",
+   "name": "Coffee Beans",
+   "price": 8.5,
+   "image": "store_products/coffee.svg",
+   "about": "Medium roast robusta beans. 250 g.",
+   "origin": "Ratanakiri, Cambodia"
+  },
+  "BW-1": {
+   "sku": "silver_box",
+   "name": "Silver Box",
+   "price": 45.0,
+   "image": "store_products/silver_box.svg",
+   "about": "Small hammered silver box, 8 cm.",
+   "origin": "Kandal, Cambodia"
+  },
+  "BW-2": {
+   "sku": "candle",
+   "name": "Lemongrass Candle",
+   "price": 6.0,
+   "image": "store_products/candle.svg",
+   "about": "Soy wax candle with lemongrass oil.",
+   "origin": "Phnom Penh, Cambodia"
+  },
+  "BW-3": {
+   "sku": "clay_pot",
+   "name": "Clay Pot",
+   "price": 11.0,
+   "image": "store_products/clay_pot.svg",
+   "about": "Hand-thrown clay pot, 20 cm.",
+   "origin": "Kampong Chhnang, Cambodia"
+  },
+  "K5": {
+   "sku": "pepper",
+   "name": "Black Pepper",
+   "price": 6.5,
+   "image": "store_products/pepper.svg",
+   "about": "Whole black peppercorns, sun dried. 100 g glass jar.",
+   "origin": "Kampot province, Cambodia"
+  },
+  "K6": {
+   "sku": "palm_sugar",
+   "name": "Palm Sugar",
+   "price": 3.9,
+   "image": "store_products/palm_sugar.svg",
+   "about": "Pure sugar-palm sugar in soft cakes. 500 g.",
+   "origin": "Kampong Speu, Cambodia"
+  },
+  "K7": {
+   "sku": "honey",
+   "name": "Wild Honey",
+   "price": 9.0,
+   "image": "store_products/honey.svg",
+   "about": "Forest honey from wild hives. 250 ml.",
+   "origin": "Mondulkiri, Cambodia"
+  },
+  "K8": {
+   "sku": "coffee",
+   "name": "Coffee Beans",
+   "price": 8.5,
+   "image": "store_products/coffee.svg",
+   "about": "Medium roast robusta beans. 250 g.",
+   "origin": "Ratanakiri, Cambodia"
+  },
+  "K9": {
+   "sku": "lotus_tea",
+   "name": "Lotus Tea",
+   "price": 5.5,
+   "image": "store_products/lotus_tea.svg",
+   "about": "Green tea scented with lotus flowers. 20 bags.",
+   "origin": "Cambodia"
+  },
+  "K10": {
+   "sku": "soap",
+   "name": "Coconut Soap",
+   "price": 3.0,
+   "image": "store_products/soap.svg",
+   "about": "Cold-pressed coconut oil soap, 100 g.",
+   "origin": "Kampot, Cambodia"
+  },
+  "K11": {
+   "sku": "cashews",
+   "name": "Roasted Cashews",
+   "price": 5.0,
+   "image": "store_products/cashews.svg",
+   "about": "Lightly salted cashews. 200 g.",
+   "origin": "Kampong Thom, Cambodia"
+  },
+  "K12": {
+   "sku": "dried_mango",
+   "name": "Dried Mango",
+   "price": 3.5,
+   "image": "store_products/dried_mango.svg",
+   "about": "Soft dried mango slices. 150 g.",
+   "origin": "Cambodia"
+  },
+  "L5": {
+   "sku": "rice",
+   "name": "Jasmine Rice",
+   "price": 4.2,
+   "image": "store_products/rice.svg",
+   "about": "Fragrant jasmine rice. 2 kg.",
+   "origin": "Battambang, Cambodia"
+  },
+  "L6": {
+   "sku": "candle",
+   "name": "Lemongrass Candle",
+   "price": 6.0,
+   "image": "store_products/candle.svg",
+   "about": "Soy wax candle with lemongrass oil.",
+   "origin": "Phnom Penh, Cambodia"
+  },
+  "L7": {
+   "sku": "notebook",
+   "name": "Palm Notebook",
+   "price": 4.5,
+   "image": "store_products/notebook.svg",
+   "about": "Notebook with a palm-leaf cover, 80 pages.",
+   "origin": "Cambodia"
+  },
+  "L8": {
+   "sku": "lotus_tea",
+   "name": "Lotus Tea",
+   "price": 5.5,
+   "image": "store_products/lotus_tea.svg",
+   "about": "Green tea scented with lotus flowers. 20 bags.",
+   "origin": "Cambodia"
+  },
+  "L9": {
+   "sku": "pepper",
+   "name": "Black Pepper",
+   "price": 6.5,
+   "image": "store_products/pepper.svg",
+   "about": "Whole black peppercorns, sun dried. 100 g glass jar.",
+   "origin": "Kampot province, Cambodia"
+  },
+  "L10": {
+   "sku": "palm_sugar",
+   "name": "Palm Sugar",
+   "price": 3.9,
+   "image": "store_products/palm_sugar.svg",
+   "about": "Pure sugar-palm sugar in soft cakes. 500 g.",
+   "origin": "Kampong Speu, Cambodia"
+  },
+  "L11": {
+   "sku": "honey",
+   "name": "Wild Honey",
+   "price": 9.0,
+   "image": "store_products/honey.svg",
+   "about": "Forest honey from wild hives. 250 ml.",
+   "origin": "Mondulkiri, Cambodia"
+  },
+  "L12": {
+   "sku": "coffee",
+   "name": "Coffee Beans",
+   "price": 8.5,
+   "image": "store_products/coffee.svg",
+   "about": "Medium roast robusta beans. 250 g.",
+   "origin": "Ratanakiri, Cambodia"
+  },
+  "M5": {
+   "sku": "lotus_tea",
+   "name": "Lotus Tea",
+   "price": 5.5,
+   "image": "store_products/lotus_tea.svg",
+   "about": "Green tea scented with lotus flowers. 20 bags.",
+   "origin": "Cambodia"
+  },
+  "M6": {
+   "sku": "soap",
+   "name": "Coconut Soap",
+   "price": 3.0,
+   "image": "store_products/soap.svg",
+   "about": "Cold-pressed coconut oil soap, 100 g.",
+   "origin": "Kampot, Cambodia"
+  },
+  "M7": {
+   "sku": "cashews",
+   "name": "Roasted Cashews",
+   "price": 5.0,
+   "image": "store_products/cashews.svg",
+   "about": "Lightly salted cashews. 200 g.",
+   "origin": "Kampong Thom, Cambodia"
+  },
+  "M8": {
+   "sku": "dried_mango",
+   "name": "Dried Mango",
+   "price": 3.5,
+   "image": "store_products/dried_mango.svg",
+   "about": "Soft dried mango slices. 150 g.",
+   "origin": "Cambodia"
+  },
+  "M9": {
+   "sku": "rice",
+   "name": "Jasmine Rice",
+   "price": 4.2,
+   "image": "store_products/rice.svg",
+   "about": "Fragrant jasmine rice. 2 kg.",
+   "origin": "Battambang, Cambodia"
+  },
+  "M10": {
+   "sku": "candle",
+   "name": "Lemongrass Candle",
+   "price": 6.0,
+   "image": "store_products/candle.svg",
+   "about": "Soy wax candle with lemongrass oil.",
+   "origin": "Phnom Penh, Cambodia"
+  },
+  "M11": {
+   "sku": "notebook",
+   "name": "Palm Notebook",
+   "price": 4.5,
+   "image": "store_products/notebook.svg",
+   "about": "Notebook with a palm-leaf cover, 80 pages.",
+   "origin": "Cambodia"
+  },
+  "M12": {
+   "sku": "lotus_tea",
+   "name": "Lotus Tea",
+   "price": 5.5,
+   "image": "store_products/lotus_tea.svg",
+   "about": "Green tea scented with lotus flowers. 20 bags.",
+   "origin": "Cambodia"
+  },
+  "N5": {
+   "sku": "pepper",
+   "name": "Black Pepper",
+   "price": 6.5,
+   "image": "store_products/pepper.svg",
+   "about": "Whole black peppercorns, sun dried. 100 g glass jar.",
+   "origin": "Kampot province, Cambodia"
+  },
+  "N6": {
+   "sku": "palm_sugar",
+   "name": "Palm Sugar",
+   "price": 3.9,
+   "image": "store_products/palm_sugar.svg",
+   "about": "Pure sugar-palm sugar in soft cakes. 500 g.",
+   "origin": "Kampong Speu, Cambodia"
+  },
+  "N7": {
+   "sku": "honey",
+   "name": "Wild Honey",
+   "price": 9.0,
+   "image": "store_products/honey.svg",
+   "about": "Forest honey from wild hives. 250 ml.",
+   "origin": "Mondulkiri, Cambodia"
+  },
+  "N8": {
+   "sku": "coffee",
+   "name": "Coffee Beans",
+   "price": 8.5,
+   "image": "store_products/coffee.svg",
+   "about": "Medium roast robusta beans. 250 g.",
+   "origin": "Ratanakiri, Cambodia"
+  },
+  "N9": {
+   "sku": "lotus_tea",
+   "name": "Lotus Tea",
+   "price": 5.5,
+   "image": "store_products/lotus_tea.svg",
+   "about": "Green tea scented with lotus flowers. 20 bags.",
+   "origin": "Cambodia"
+  },
+  "N10": {
+   "sku": "soap",
+   "name": "Coconut Soap",
+   "price": 3.0,
+   "image": "store_products/soap.svg",
+   "about": "Cold-pressed coconut oil soap, 100 g.",
+   "origin": "Kampot, Cambodia"
+  },
+  "N11": {
+   "sku": "cashews",
+   "name": "Roasted Cashews",
+   "price": 5.0,
+   "image": "store_products/cashews.svg",
+   "about": "Lightly salted cashews. 200 g.",
+   "origin": "Kampong Thom, Cambodia"
+  },
+  "N12": {
+   "sku": "dried_mango",
+   "name": "Dried Mango",
+   "price": 3.5,
+   "image": "store_products/dried_mango.svg",
+   "about": "Soft dried mango slices. 150 g.",
+   "origin": "Cambodia"
+  },
+  "A5": {
+   "sku": "rice",
+   "name": "Jasmine Rice",
+   "price": 4.2,
+   "image": "store_products/rice.svg",
+   "about": "Fragrant jasmine rice. 2 kg.",
+   "origin": "Battambang, Cambodia"
+  },
+  "A6": {
+   "sku": "candle",
+   "name": "Lemongrass Candle",
+   "price": 6.0,
+   "image": "store_products/candle.svg",
+   "about": "Soy wax candle with lemongrass oil.",
+   "origin": "Phnom Penh, Cambodia"
+  },
+  "A7": {
+   "sku": "notebook",
+   "name": "Palm Notebook",
+   "price": 4.5,
+   "image": "store_products/notebook.svg",
+   "about": "Notebook with a palm-leaf cover, 80 pages.",
+   "origin": "Cambodia"
+  },
+  "A8": {
+   "sku": "lotus_tea",
+   "name": "Lotus Tea",
+   "price": 5.5,
+   "image": "store_products/lotus_tea.svg",
+   "about": "Green tea scented with lotus flowers. 20 bags.",
+   "origin": "Cambodia"
+  },
+  "A9": {
+   "sku": "pepper",
+   "name": "Black Pepper",
+   "price": 6.5,
+   "image": "store_products/pepper.svg",
+   "about": "Whole black peppercorns, sun dried. 100 g glass jar.",
+   "origin": "Kampot province, Cambodia"
+  },
+  "A10": {
+   "sku": "palm_sugar",
+   "name": "Palm Sugar",
+   "price": 3.9,
+   "image": "store_products/palm_sugar.svg",
+   "about": "Pure sugar-palm sugar in soft cakes. 500 g.",
+   "origin": "Kampong Speu, Cambodia"
+  },
+  "A11": {
+   "sku": "honey",
+   "name": "Wild Honey",
+   "price": 9.0,
+   "image": "store_products/honey.svg",
+   "about": "Forest honey from wild hives. 250 ml.",
+   "origin": "Mondulkiri, Cambodia"
+  },
+  "A12": {
+   "sku": "coffee",
+   "name": "Coffee Beans",
+   "price": 8.5,
+   "image": "store_products/coffee.svg",
+   "about": "Medium roast robusta beans. 250 g.",
+   "origin": "Ratanakiri, Cambodia"
+  },
+  "B5": {
+   "sku": "lotus_tea",
+   "name": "Lotus Tea",
+   "price": 5.5,
+   "image": "store_products/lotus_tea.svg",
+   "about": "Green tea scented with lotus flowers. 20 bags.",
+   "origin": "Cambodia"
+  },
+  "B6": {
+   "sku": "soap",
+   "name": "Coconut Soap",
+   "price": 3.0,
+   "image": "store_products/soap.svg",
+   "about": "Cold-pressed coconut oil soap, 100 g.",
+   "origin": "Kampot, Cambodia"
+  },
+  "B7": {
+   "sku": "cashews",
+   "name": "Roasted Cashews",
+   "price": 5.0,
+   "image": "store_products/cashews.svg",
+   "about": "Lightly salted cashews. 200 g.",
+   "origin": "Kampong Thom, Cambodia"
+  },
+  "B8": {
+   "sku": "dried_mango",
+   "name": "Dried Mango",
+   "price": 3.5,
+   "image": "store_products/dried_mango.svg",
+   "about": "Soft dried mango slices. 150 g.",
+   "origin": "Cambodia"
+  },
+  "B9": {
+   "sku": "rice",
+   "name": "Jasmine Rice",
+   "price": 4.2,
+   "image": "store_products/rice.svg",
+   "about": "Fragrant jasmine rice. 2 kg.",
+   "origin": "Battambang, Cambodia"
+  },
+  "B10": {
+   "sku": "candle",
+   "name": "Lemongrass Candle",
+   "price": 6.0,
+   "image": "store_products/candle.svg",
+   "about": "Soy wax candle with lemongrass oil.",
+   "origin": "Phnom Penh, Cambodia"
+  },
+  "B11": {
+   "sku": "notebook",
+   "name": "Palm Notebook",
+   "price": 4.5,
+   "image": "store_products/notebook.svg",
+   "about": "Notebook with a palm-leaf cover, 80 pages.",
+   "origin": "Cambodia"
+  },
+  "B12": {
+   "sku": "lotus_tea",
+   "name": "Lotus Tea",
+   "price": 5.5,
+   "image": "store_products/lotus_tea.svg",
+   "about": "Green tea scented with lotus flowers. 20 bags.",
+   "origin": "Cambodia"
+  },
+  "F5": {
+   "sku": "pepper",
+   "name": "Black Pepper",
+   "price": 6.5,
+   "image": "store_products/pepper.svg",
+   "about": "Whole black peppercorns, sun dried. 100 g glass jar.",
+   "origin": "Kampot province, Cambodia"
+  },
+  "F6": {
+   "sku": "palm_sugar",
+   "name": "Palm Sugar",
+   "price": 3.9,
+   "image": "store_products/palm_sugar.svg",
+   "about": "Pure sugar-palm sugar in soft cakes. 500 g.",
+   "origin": "Kampong Speu, Cambodia"
+  },
+  "F7": {
+   "sku": "honey",
+   "name": "Wild Honey",
+   "price": 9.0,
+   "image": "store_products/honey.svg",
+   "about": "Forest honey from wild hives. 250 ml.",
+   "origin": "Mondulkiri, Cambodia"
+  },
+  "F8": {
+   "sku": "coffee",
+   "name": "Coffee Beans",
+   "price": 8.5,
+   "image": "store_products/coffee.svg",
+   "about": "Medium roast robusta beans. 250 g.",
+   "origin": "Ratanakiri, Cambodia"
+  },
+  "F9": {
+   "sku": "lotus_tea",
+   "name": "Lotus Tea",
+   "price": 5.5,
+   "image": "store_products/lotus_tea.svg",
+   "about": "Green tea scented with lotus flowers. 20 bags.",
+   "origin": "Cambodia"
+  },
+  "F10": {
+   "sku": "soap",
+   "name": "Coconut Soap",
+   "price": 3.0,
+   "image": "store_products/soap.svg",
+   "about": "Cold-pressed coconut oil soap, 100 g.",
+   "origin": "Kampot, Cambodia"
+  },
+  "F11": {
+   "sku": "cashews",
+   "name": "Roasted Cashews",
+   "price": 5.0,
+   "image": "store_products/cashews.svg",
+   "about": "Lightly salted cashews. 200 g.",
+   "origin": "Kampong Thom, Cambodia"
+  },
+  "F12": {
+   "sku": "dried_mango",
+   "name": "Dried Mango",
+   "price": 3.5,
+   "image": "store_products/dried_mango.svg",
+   "about": "Soft dried mango slices. 150 g.",
+   "origin": "Cambodia"
+  },
+  "G5": {
+   "sku": "rice",
+   "name": "Jasmine Rice",
+   "price": 4.2,
+   "image": "store_products/rice.svg",
+   "about": "Fragrant jasmine rice. 2 kg.",
+   "origin": "Battambang, Cambodia"
+  },
+  "G6": {
+   "sku": "candle",
+   "name": "Lemongrass Candle",
+   "price": 6.0,
+   "image": "store_products/candle.svg",
+   "about": "Soy wax candle with lemongrass oil.",
+   "origin": "Phnom Penh, Cambodia"
+  },
+  "G7": {
+   "sku": "notebook",
+   "name": "Palm Notebook",
+   "price": 4.5,
+   "image": "store_products/notebook.svg",
+   "about": "Notebook with a palm-leaf cover, 80 pages.",
+   "origin": "Cambodia"
+  },
+  "G8": {
+   "sku": "lotus_tea",
+   "name": "Lotus Tea",
+   "price": 5.5,
+   "image": "store_products/lotus_tea.svg",
+   "about": "Green tea scented with lotus flowers. 20 bags.",
+   "origin": "Cambodia"
+  },
+  "G9": {
+   "sku": "pepper",
+   "name": "Black Pepper",
+   "price": 6.5,
+   "image": "store_products/pepper.svg",
+   "about": "Whole black peppercorns, sun dried. 100 g glass jar.",
+   "origin": "Kampot province, Cambodia"
+  },
+  "G10": {
+   "sku": "palm_sugar",
+   "name": "Palm Sugar",
+   "price": 3.9,
+   "image": "store_products/palm_sugar.svg",
+   "about": "Pure sugar-palm sugar in soft cakes. 500 g.",
+   "origin": "Kampong Speu, Cambodia"
+  },
+  "G11": {
+   "sku": "honey",
+   "name": "Wild Honey",
+   "price": 9.0,
+   "image": "store_products/honey.svg",
+   "about": "Forest honey from wild hives. 250 ml.",
+   "origin": "Mondulkiri, Cambodia"
+  },
+  "G12": {
+   "sku": "coffee",
+   "name": "Coffee Beans",
+   "price": 8.5,
+   "image": "store_products/coffee.svg",
+   "about": "Medium roast robusta beans. 250 g.",
+   "origin": "Ratanakiri, Cambodia"
+  }
+ }
+}

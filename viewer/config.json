@@ -24,6 +24,13 @@
    "glb": "buildings/standard_office_baked.glb"
   },
   {
+   "id": "standard_store_baked",
+   "title": "Store (free)",
+   "subtitle": "Walk the shelves \u00b7 tap a product \u00b7 Buy goes to the seller's own shop",
+   "glb": "buildings/standard_store_baked.glb",
+   "products": "buildings/standard_store.products.json"
+  },
+  {
    "id": "standard_classroom_realistic",
    "title": "Smart classroom (real materials)",
    "subtitle": "Wood floor \u00b7 oak furniture \u00b7 same 24-seat layout",

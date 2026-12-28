@@ -2,11 +2,12 @@
 // server, e.g. `npx wrangler dev` in server/.   node viewer/test/vrm_avatar.mjs [http://127.0.0.1:8787] [vrm link]
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
+import { withMirror } from "./cdn_mirror.mjs";
 const BASE = process.argv[2] || "http://127.0.0.1:8787";
 const VRM = process.argv[3] || "https://cdn.jsdelivr.net/gh/pixiv/three-vrm@v3.6.1/packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm";
 let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
-const b = await chromium.launch({ proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1,localhost" } : undefined,
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--ignore-certificate-errors"] });
+const b = withMirror(await chromium.launch({ proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1,localhost" } : undefined,
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--ignore-certificate-errors"] }));
 const room = "vrm" + Date.now();
 const open = async (name, look) => { const p = await b.newPage({ viewport: { width: 960, height: 540 } });
   await p.addInitScript(([l]) => { window.__test = true; if (l) localStorage.setItem("nimit_look", JSON.stringify(l)); }, [look]);

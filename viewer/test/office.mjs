@@ -4,10 +4,11 @@
 // standard_office* = the free office (no booths, one screen); any other id = the full office (add-ons).
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
+import { withMirror } from "./cdn_mirror.mjs";
 const BASE = process.argv[2] || "http://127.0.0.1:8787", BLD = process.argv[3] || "standard_office_baked";
 const FULL = !BLD.startsWith("standard_office");
 let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
-const b = await chromium.launch({ proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1,localhost" } : undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--ignore-certificate-errors"] });
+const b = withMirror(await chromium.launch({ proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1,localhost" } : undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--ignore-certificate-errors"] }));
 const room = "office" + Date.now();
 const open = async (name) => { const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   await p.addInitScript(() => { window.__test = true; }); p.on("pageerror", (e) => { console.log(name, "pageerror", e.message); fails++; });

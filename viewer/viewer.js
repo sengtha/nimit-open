@@ -28,6 +28,8 @@ const S = Object.assign({
   vrm_loading: "Loading your VRM…", vrm_ok: "VRM avatar ready", vrm_failed: "Could not load that VRM, using the avatar above",
   call_set: "Call link updated", call_removed: "Call link removed", bad_call: "Use an https:// call link",
   help_pc: "Click to look · W A S D to walk · E to act", help_phone: "Joystick to walk · drag to look",
+  view: "View", buy: "Buy", ask: "Ask about it", try_on: "Try on", close: "Close", no_checkout: "No checkout link (demo shop)",
+  made_in: "Made in", proof: "Proof of origin", sold_by: "Sold by", buy_note: "You pay the seller on their own page. Nimit never sees the order.",
 }, CFG.strings || {});
 const B = CFG.brand || {};
 document.documentElement.lang = B.lang || "en";
@@ -104,7 +106,7 @@ const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(
 
 // ---------------------------------------------------------------- state
 let bld = null, world = null, solids = [], yaw = 0, pitch = 0, eye = 1.6, seated = null, call = null;
-const M = { spawns: [], seats: new Map(), screens: new Map(), hotspots: [], overlays: {} };   // markers found in the building
+const M = { spawns: [], seats: new Map(), screens: new Map(), hotspots: [], overlays: {}, products: new Map(), goods: {} };   // markers found in the building
 const keys = new Set(), joy = { x: 0, y: 0 };
 const net = { ws: null, you: null, role: "guest", room: "", peers: new Map(), screens: {}, tries: 0, solo: true, lastSent: null };
 
@@ -168,6 +170,7 @@ async function enter(b) {
   await applyLightmap(world, b.glb).catch((e) => { console.warn("lightmap", e); setBaked(null); });
   scene.add(world);
   readMarkers(world);
+  loadProducts(b).catch((e) => console.warn("products", e));
   const spec = (() => { try { const s = world.userData.nimit_spec; return typeof s === "string" ? JSON.parse(s) : s || {}; } catch { return {}; } })();
   const v = spec.viewer || {};
   eye = v.eye || 1.6; viewSpawn = v;
@@ -190,7 +193,7 @@ function placeAtSpawn(role) {
 }
 
 function readMarkers(root) {
-  M.spawns = []; M.seats.clear(); M.screens.clear(); M.hotspots = []; M.overlays = {}; solids = [];
+  M.spawns = []; M.seats.clear(); M.screens.clear(); M.hotspots = []; M.overlays = {}; M.products.clear(); M.goods = {}; solids = [];
   const fwd = new THREE.Vector3();
   root.traverse((o) => {
     const u = o.userData || {};
@@ -210,6 +213,8 @@ function readMarkers(root) {
       if (meshes.length && !M.screens.has(u.nimit_screen)) M.screens.set(u.nimit_screen, { meshes, orig: meshes.map((m) => m.material), size: u.nimit_screen_size, tex: null, video: null });
     }
     if (u.nimit_overlay) (M.overlays[u.nimit_overlay] ||= []).push(o);
+    if (u.nimit_product) M.products.set(u.nimit_product, { id: u.nimit_product, obj: o, size: u.nimit_product_size || [0.3, 0.3], item: null, card: null });
+    if (u.nimit_product_goods) (M.goods[u.nimit_product_goods] ||= []).push(o);
     if (u.nimit_hotspot) M.hotspots.push({ action: u.nimit_hotspot, label: u.nimit_label || "", target: u.nimit_target || "", radius: u.nimit_radius || 1.2, pos: o.getWorldPosition(new THREE.Vector3()) });
   });
   for (const h of M.hotspots) {                                      // a soft ring on the floor
@@ -228,7 +233,7 @@ function leave() {
   for (const p of net.peers.values()) scene.remove(p.g); net.peers.clear(); net.screens = {};
   Object.assign(net, { you: null, role: "guest", tries: 0, solo: true, lastSent: null });
   if (world) scene.remove(world); world = null; bld = null; seated = null; setCall(null);
-  for (const id of ["hud", "help", "joy", "act", "p-chat", "p-people", "p-screens"]) $(id).style.display = "none";
+  for (const id of ["hud", "help", "joy", "act", "p-chat", "p-people", "p-screens", "p-product"]) $(id).style.display = "none";
   $("menu").style.display = "flex"; showVR(false); history.replaceState(null, "", location.pathname);
 }
 $("b-leave").onclick = () => { if (renderer.xr.isPresenting) renderer.xr.getSession().end(); leave(); };
@@ -432,11 +437,14 @@ function updateAction() {
     for (const s of M.seats.values()) { if (taken.has(s.id)) continue; const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d < bd) { bd = d; best = s; } }
     if (best) action = { text: `${S.sit} · ${best.id}`, run: () => sit(best) };
     else {
+      const pr = lookedAtProduct();
       const h = M.hotspots.find((h) => Math.hypot(h.pos.x - p.x, h.pos.z - p.z) < h.radius);
-      if (h) action = { text: h.label || h.action, run: () => hotspot(h) };
+      if (pr) action = { text: `${S.view} · ${pr.item.name || pr.id}`, run: () => openProduct(pr) };
+      else if (h) action = { text: h.label || h.action, run: () => hotspot(h) };
     }
   }
   const btn = $("act");
+  if ($("p-product").style.display === "flex") action = null;            // the product card is open
   btn.style.display = action && !renderer.xr.isPresenting ? "block" : "none";
   if (action && btn.textContent !== action.text) btn.textContent = action.text;
 }
@@ -458,6 +466,105 @@ function hotspot(h) {
   if (t) { const p = t.getWorldPosition(new THREE.Vector3()); yaw = Math.atan2(-(p.x - rig.position.x), -(p.z - rig.position.z)); pitch = Math.atan2(p.y + 1.2 - rig.position.y, Math.hypot(p.x - rig.position.x, p.z - rig.position.z)) * 0.5; applyLook(); }
   toast(h.label || h.action);
 }
+
+// ---------------------------------------------------------------- products: the seller's goods on nimit_product slots
+// The building has places (slots); the seller says what is on them, in the building's "products" (an object, or the
+// https URL of a JSON file on the seller's own server; docs/FORMAT.md). Buy opens the seller's own page or order
+// router in a new tab: the viewer takes no order and no payment, and keeps nothing.
+const okLink = (u) => { if (!u) return false; try { const x = new URL(u, location.href); return x.protocol === "https:" || x.origin === location.origin; } catch { return false; } };
+const abs = (u, base) => { try { return u ? new URL(u, base).href : ""; } catch { return ""; } };
+const fill = (t, it, id) => (t || "").replace(/\{sku\}/g, encodeURIComponent(it.sku || id)).replace(/\{slot\}/g, encodeURIComponent(id));
+async function loadProducts(b) {
+  let cat = b.products;
+  if (!cat || !M.products.size) return;
+  let base = new URL(b.glb, location.href).href;
+  if (typeof cat === "string") { base = new URL(cat, location.href).href; cat = await (await fetch(base, { cache: "no-cache" })).json(); }
+  const items = cat.items || {}, made = [];
+  texCache.clear();
+  for (const [id, slot] of M.products) {
+    const it = items[id]; if (!it) continue;
+    slot.item = {
+      ...it, currency: it.currency || cat.currency || "", seller: it.seller || cat.seller || "",
+      buy: abs(fill(it.buy || cat.buy, it, id), base), ask: abs(fill(it.ask || cat.ask, it, id), base),
+      try_on: abs(fill(it.try_on || cat.try_on, it, id), base), proof: abs(it.proof, base),
+      image: it.image ? new URL(it.image, base).href : "",
+    };
+    for (const g of M.goods[id] || []) g.visible = false;                // the stand-in goods make way for the real product
+    made.push(productCard(slot).then((c) => (slot.card = c)));
+  }
+  await Promise.all(made);
+  const hidden = new Set(Object.entries(M.goods).filter(([id]) => M.products.get(id)?.item).flatMap(([, gs]) => gs));
+  solids = solids.filter((m) => { let o = m; while (o) { if (hidden.has(o)) return false; o = o.parent; } return true; });
+}
+const texCache = new Map();                                          // one texture per picture and per price tag
+const cached = (key, make) => { if (!texCache.has(key)) texCache.set(key, make()); return texCache.get(key); };
+const loadImg = (src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+function price(it) {
+  if (it.price == null || it.price === "") return "";
+  if (typeof it.price === "string") return it.price;
+  try { return new Intl.NumberFormat(B.lang || "en", { style: "currency", currency: it.currency || "USD" }).format(it.price); } catch { return `${it.price} ${it.currency}`; }
+}
+async function productCard(slot) {
+  const [w, h] = slot.size, it = slot.item;
+  const pic = await cached(`p|${it.image}|${it.name}`, async () => {
+    const img = await loadImg(it.image), cw = 256, ch = img ? Math.round(cw * Math.min(1.6, Math.max(0.5, img.height / img.width))) : 256;
+    const c = document.createElement("canvas"); c.width = cw; c.height = ch; const g = c.getContext("2d");
+    if (img) g.drawImage(img, 0, 0, cw, ch);
+    else { g.fillStyle = B.primary || "#e7c07a"; g.fillRect(cw * 0.1, ch * 0.15, cw * 0.8, ch * 0.85); g.fillStyle = "#111"; g.font = `600 ${Math.round(cw / 11)}px system-ui`; g.textAlign = "center"; g.fillText((it.name || slot.id).slice(0, 16), cw / 2, ch * 0.6); }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    return { mat: new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, toneMapped: false }), aspect: ch / cw };
+  });
+  const tagMat = await cached(`t|${it.name}|${price(it)}`, async () => {    // the shelf-edge price tag
+    const t = document.createElement("canvas"); t.width = 256; t.height = 48; const tg = t.getContext("2d");
+    tg.fillStyle = "#fff"; tg.fillRect(0, 0, 256, 48); tg.fillStyle = "#111"; tg.font = "600 22px system-ui"; tg.textBaseline = "middle";
+    tg.fillText((it.name || "").slice(0, 14), 8, 25); tg.textAlign = "right"; tg.fillStyle = "#b3261e"; tg.fillText(price(it), 248, 25);
+    const tex = new THREE.CanvasTexture(t); tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  });
+  const ph = Math.min(h, w * pic.aspect), pw = ph / pic.aspect;
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), pic.mat);
+  card.position.set(0, ph / 2 + 0.005, 0); card.userData.product = slot.id; slot.obj.add(card);
+  const tw = Math.min(w, 0.26), tag = new THREE.Mesh(new THREE.PlaneGeometry(tw, tw * 48 / 256), tagMat);
+  tag.position.set(0, -0.02, 0.17); tag.userData.product = slot.id; slot.obj.add(tag);
+  return [card, tag];
+}
+const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _c = new THREE.Vector3();
+function lookedAtProduct() {                                         // the product you face, within arm's reach
+  camera.getWorldPosition(_c); camera.getWorldDirection(_d);
+  const yawC = Math.atan2(_d.x, _d.z), pitchC = Math.asin(Math.max(-1, Math.min(1, _d.y)));
+  let best = null, bs = Infinity;
+  for (const s of M.products.values()) {
+    if (!s.item) continue;
+    s.obj.getWorldPosition(_v); _v.y += s.size[1] / 2; _v.sub(_c);
+    const flat = Math.hypot(_v.x, _v.z); if (flat > 2.2 || flat < 0.15) continue;
+    let h = Math.abs(Math.atan2(_v.x, _v.z) - yawC); if (h > Math.PI) h = 2 * Math.PI - h;
+    if (h > 0.42) continue;                                          // left-right decides; up-down only picks the shelf row
+    const score = h + 0.35 * Math.abs(Math.atan2(_v.y, flat) - pitchC) + 0.08 * flat;
+    if (score < bs) { bs = score; best = s; }
+  }
+  return best;
+}
+function pickProduct(x, y) {
+  const cards = [...M.products.values()].filter((s) => s.card).flatMap((s) => s.card); if (!cards.length) return null;
+  ray.setFromCamera(new THREE.Vector2(x, y), camera); ray.far = 6;
+  const hit = ray.intersectObjects(cards, false)[0]; return hit ? M.products.get(hit.object.userData.product) : null;
+}
+function openProduct(s) {
+  const it = s.item; if (!it) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $("pd-img").src = it.image || ""; $("pd-img").hidden = !it.image;
+  $("pd-name").textContent = it.name || s.id; $("pd-price").textContent = price(it);
+  $("pd-about").textContent = it.about || "";
+  $("pd-origin").textContent = it.origin ? `${S.made_in} ${it.origin}` : ""; $("pd-proof").hidden = !okLink(it.proof); $("pd-proof").href = okLink(it.proof) ? it.proof : "#";
+  $("pd-seller").textContent = it.seller ? `${S.sold_by} ${it.seller}` : "";
+  const btn = (id, url, text) => { const e = $(id); e.hidden = !okLink(url); e.textContent = text; e.onclick = () => window.open(url, "_blank", "noopener"); };
+  btn("pd-buy", it.buy, S.buy); btn("pd-ask", it.ask, S.ask); btn("pd-try", it.try_on, S.try_on);
+  $("pd-nobuy").hidden = okLink(it.buy); $("pd-nobuy").textContent = S.no_checkout;
+  $("pd-note").textContent = okLink(it.buy) ? S.buy_note : "";
+  $("p-product").style.display = "flex"; $("p-product").dataset.slot = s.id;
+}
+function closeProduct() { $("p-product").style.display = "none"; }
+$("pd-close").onclick = closeProduct;
 
 // ---------------------------------------------------------------- walking: floors, walls, small steps only
 const ray = new THREE.Raycaster();
@@ -493,7 +600,13 @@ function sendPose() {
 }
 
 // ---------------------------------------------------------------- input: computer, phone, VR
-renderer.domElement.addEventListener("click", () => { if (!MOBILE && bld && !renderer.xr.isPresenting) renderer.domElement.requestPointerLock(); });
+renderer.domElement.addEventListener("click", (e) => {
+  if (!bld || renderer.xr.isPresenting) return;
+  const locked = document.pointerLockElement === renderer.domElement;
+  const pr = pickProduct(locked ? 0 : (e.clientX / innerWidth) * 2 - 1, locked ? 0 : -(e.clientY / innerHeight) * 2 + 1);
+  if (pr) { openProduct(pr); return; }
+  if (!MOBILE) renderer.domElement.requestPointerLock();
+});
 addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== renderer.domElement) return;
   yaw -= e.movementX * 0.0025; pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * 0.0025)); applyLook();
@@ -551,4 +664,4 @@ renderer.setAnimationLoop(() => {
   }
   renderer.render(scene, camera);
 });
-window.__viewer = { rig, camera, scene, net, M, enter, sit, stand, setScreens, face: (y) => { yaw = y; applyLook(); }, get seated() { return seated; } };   // for tests and integrations
+window.__viewer = { rig, camera, scene, net, M, enter, sit, stand, setScreens, openProduct, closeProduct, lookedAtProduct, face: (y, p) => { yaw = y; if (p != null) pitch = p; applyLook(); }, get seated() { return seated; } };   // for tests and integrations

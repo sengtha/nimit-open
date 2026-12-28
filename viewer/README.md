@@ -30,6 +30,11 @@ Netlify, GitHub Pages, your school's server); the reference server in [`../serve
   People should only use avatars whose licence allows it.
 - **buildings:** GLB files made by the Nimit factory (or any GLB with the markers in [docs/FORMAT.md](../docs/FORMAT.md)).
   A building is the same file for every customer; brand and server live here, not in it.
+- **products** (stores, per building): the seller's catalogue, inline or a link to a JSON file on the seller's own
+  server (format in [docs/FORMAT.md](../docs/FORMAT.md#products-stores)). Each product appears in its place on the
+  shelves with a price tag; walk up and tap it (or press E) for a card with **Buy**, and optionally **Ask about it**
+  and **Try on**, all links to the seller's own pages. The viewer takes no order or payment and keeps nothing. The free
+  sample store: `buildings/standard_store.products.json` (made-up goods; Buy opens `checkout-demo.html`).
 - **server:** `"auto"` (the reference server on the same site), `"wss://your-server/rt"` (your own server speaking
   [nimit-rt/1](../docs/PROTOCOL.md); the viewer adds `/<room>`), or `""` (solo: no live sharing).
 - `powered_by: false` hides the "Building by Nimit" credit.
@@ -39,7 +44,7 @@ Netlify, GitHub Pages, your school's server); the reference server in [`../serve
 `&room_key=<ROOM_KEY>` (see the server).
 
 ## Controls
-- **Phone:** joystick walks, drag to look, tap the button that appears (Sit, Stand up, a hotspot).
+- **Phone:** joystick walks, drag to look, tap the button that appears (Sit, Stand up, a hotspot, View a product), or tap a product.
 - **Computer:** click to look (Esc frees the mouse), W A S D / arrows walk, Shift runs, E = the action.
 - **VR headset:** ENTER VR; left stick walks, right stick turns, trigger = the action.
 
@@ -49,4 +54,6 @@ With the reference server running (`cd ../server && npx wrangler dev`):
 node viewer/test/two_people.mjs http://127.0.0.1:8787 out/viewer_test path/to/slide.png
 ```
 Two browsers join one room: roles, walking, seeing each other, seats (taken seats refused), a slide on the screens,
-chat, raised hand, leaving.
+chat, raised hand, leaving. `node viewer/test/store.mjs http://127.0.0.1:8787` checks the store: product slots, the
+catalogue, the product card and Buy. `CDN_MIRROR=<dir>` makes it fetch the CDN files with curl (for test machines whose
+browser cannot reach the CDN).
