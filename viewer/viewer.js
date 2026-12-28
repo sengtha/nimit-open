@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { VRButton } from "three/addons/webxr/VRButton.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { makeAvatar, cleanLook, randomLook, SKIN, HAIR, HAIR_COLOR, TOP } from "./avatar.js";
@@ -170,10 +171,13 @@ async function enter(b) {
   await applyLightmap(world, b.glb).catch((e) => { console.warn("lightmap", e); setBaked(null); });
   scene.add(world);
   readMarkers(world);
-  loadProducts(b).catch((e) => console.warn("products", e));
+  const w = world;
+  loadProducts(b).catch((e) => console.warn("products", e)).finally(() => { if (world === w) batchStatic(w); });
   const spec = (() => { try { const s = world.userData.nimit_spec; return typeof s === "string" ? JSON.parse(s) : s || {}; } catch { return {}; } })();
   const v = spec.viewer || {};
   eye = v.eye || 1.6; viewSpawn = v;
+  const sky = spec.lighting && spec.lighting.world;                    // windows and skylights show the building's sky
+  scene.background = typeof sky === "string" && /^#[0-9a-f]{6}$/i.test(sky) ? new THREE.Color(sky) : null;
   placeAtSpawn("guest");                                              // until the server says who we are
   $("title").textContent = b.title || b.id; $("hud").style.display = "flex"; $("load").style.display = "none";
   $("help").style.display = "block"; $("help").textContent = MOBILE ? S.help_phone : S.help_pc;
@@ -198,7 +202,7 @@ function readMarkers(root) {
   root.traverse((o) => {
     const u = o.userData || {};
     if (o.isMesh) {
-      solids.push(o);
+      if (!u.nimit_product_goods) solids.push(o);                     // shelves stop you, the goods on them do not
       if (o.material && o.material.emissive && o.material.emissiveIntensity > 0) o.material.toneMapped = true;
     }
     if (u.nimit_spawn) {
@@ -232,7 +236,7 @@ function leave() {
   if (net.ws) { net.ws.onclose = null; net.ws.close(); } net.ws = null;
   for (const p of net.peers.values()) scene.remove(p.g); net.peers.clear(); net.screens = {};
   Object.assign(net, { you: null, role: "guest", tries: 0, solo: true, lastSent: null });
-  if (world) scene.remove(world); world = null; bld = null; seated = null; setCall(null);
+  if (world) scene.remove(world); world = null; scene.background = null; bld = null; seated = null; setCall(null);
   for (const id of ["hud", "help", "joy", "act", "p-chat", "p-people", "p-screens", "p-product"]) $(id).style.display = "none";
   $("menu").style.display = "flex"; showVR(false); history.replaceState(null, "", location.pathname);
 }
@@ -475,26 +479,39 @@ const okLink = (u) => { if (!u) return false; try { const x = new URL(u, locatio
 const abs = (u, base) => { try { return u ? new URL(u, base).href : ""; } catch { return ""; } };
 const fill = (t, it, id) => (t || "").replace(/\{sku\}/g, encodeURIComponent(it.sku || id)).replace(/\{slot\}/g, encodeURIComponent(id));
 async function loadProducts(b) {
-  let cat = b.products;
-  if (!cat || !M.products.size) return;
-  let base = new URL(b.glb, location.href).href;
-  if (typeof cat === "string") { base = new URL(cat, location.href).href; cat = await (await fetch(base, { cache: "no-cache" })).json(); }
-  const items = cat.items || {}, made = [];
+  if (!b.products || !M.products.size) return;
+  const items = new Map();                                           // slot id → item, from every catalogue
+  const read = async (cat, base) => {
+    if (typeof cat === "string") { base = new URL(cat, base).href; cat = await (await fetch(base, { cache: "no-cache" })).json(); }
+    return [cat || {}, base];
+  };
+  const add = (cat, base, prefix) => {
+    for (const [k, it] of Object.entries(cat.items || {})) {
+      const id = prefix + k;
+      items.set(id, {
+        ...it, currency: it.currency || cat.currency || "", seller: it.seller || cat.seller || "",
+        buy: abs(fill(it.buy || cat.buy, it, k), base), ask: abs(fill(it.ask || cat.ask, it, k), base),
+        try_on: abs(fill(it.try_on || cat.try_on, it, k), base), proof: abs(it.proof, base),
+        image: it.image ? new URL(it.image, base).href : "",
+      });
+    }
+  };
+  // an inline catalogue's relative links start from the building file; a catalogue file's from that file
+  const [cat, base] = await read(b.products, typeof b.products === "string" ? location.href : new URL(b.glb, location.href).href);
+  add(cat, base, "");
+  // a mall: one catalogue per tenant (nimit_shop), each on that seller's own server; its slot ids drop "<shop>/"
+  await Promise.all(Object.entries(cat.shops || {}).map(async ([shop, sub]) => {
+    try { const [c, bs] = await read(sub, base); add(c, bs, `${shop}/`); } catch (e) { console.warn("shop catalogue", shop, e); }
+  }));
   texCache.clear();
+  const made = [];
   for (const [id, slot] of M.products) {
-    const it = items[id]; if (!it) continue;
-    slot.item = {
-      ...it, currency: it.currency || cat.currency || "", seller: it.seller || cat.seller || "",
-      buy: abs(fill(it.buy || cat.buy, it, id), base), ask: abs(fill(it.ask || cat.ask, it, id), base),
-      try_on: abs(fill(it.try_on || cat.try_on, it, id), base), proof: abs(it.proof, base),
-      image: it.image ? new URL(it.image, base).href : "",
-    };
+    const it = items.get(id); if (!it) continue;
+    slot.item = it;
     for (const g of M.goods[id] || []) g.visible = false;                // the stand-in goods make way for the real product
     made.push(productCard(slot).then((c) => (slot.card = c)));
   }
   await Promise.all(made);
-  const hidden = new Set(Object.entries(M.goods).filter(([id]) => M.products.get(id)?.item).flatMap(([, gs]) => gs));
-  solids = solids.filter((m) => { let o = m; while (o) { if (hidden.has(o)) return false; o = o.parent; } return true; });
 }
 const texCache = new Map();                                          // one texture per picture and per price tag
 const cached = (key, make) => { if (!texCache.has(key)) texCache.set(key, make()); return texCache.get(key); };
@@ -529,20 +546,27 @@ async function productCard(slot) {
   return [card, tag];
 }
 const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _c = new THREE.Vector3();
-function lookedAtProduct() {                                         // the product you face, within arm's reach
+function lookedAtProduct() {                                         // the product you face, within arm's reach, in sight
   camera.getWorldPosition(_c); camera.getWorldDirection(_d);
   const yawC = Math.atan2(_d.x, _d.z), pitchC = Math.asin(Math.max(-1, Math.min(1, _d.y)));
-  let best = null, bs = Infinity;
+  const cands = [];
   for (const s of M.products.values()) {
     if (!s.item) continue;
     s.obj.getWorldPosition(_v); _v.y += s.size[1] / 2; _v.sub(_c);
     const flat = Math.hypot(_v.x, _v.z); if (flat > 2.2 || flat < 0.15) continue;
     let h = Math.abs(Math.atan2(_v.x, _v.z) - yawC); if (h > Math.PI) h = 2 * Math.PI - h;
     if (h > 0.42) continue;                                          // left-right decides; up-down only picks the shelf row
-    const score = h + 0.35 * Math.abs(Math.atan2(_v.y, flat) - pitchC) + 0.08 * flat;
-    if (score < bs) { bs = score; best = s; }
+    cands.push({ s, score: h + 0.35 * Math.abs(Math.atan2(_v.y, flat) - pitchC) + 0.08 * flat });
   }
-  return best;
+  cands.sort((a, b) => a.score - b.score);
+  for (const { s } of cands.slice(0, 6)) if (inSight(s)) return s;     // not the back of the shelf behind it
+  return null;
+}
+function inSight(s) {
+  s.obj.getWorldPosition(_v); _v.y += s.size[1] / 2;
+  const to = _v.clone().sub(_c), dist = to.length();
+  ray.set(_c, to.normalize()); ray.far = dist - 0.08;
+  return !ray.intersectObjects(solids, false).some((hit) => { const m = hit.object.material; return !(m && (m.transparent || m.opacity < 1)); });
 }
 function pickProduct(x, y) {
   const cards = [...M.products.values()].filter((s) => s.card).flatMap((s) => s.card); if (!cards.length) return null;
@@ -565,6 +589,39 @@ function openProduct(s) {
 }
 function closeProduct() { $("p-product").style.display = "none"; }
 $("pd-close").onclick = closeProduct;
+
+// Static batching: a supermarket has ~10,000 small meshes (shelves, goods); drawn one by one that is 10,000 draw calls,
+// too many for a phone. Meshes that share a material are merged into a few big meshes (in chunks, so far ones are still
+// culled). Screens, overlays, product cards and hidden goods stay as they are. Walking keeps testing the original
+// meshes (kept out of the scene in `solids`): small meshes make the rays cheap.
+function batchStatic(root) {
+  const skip = new Set();
+  for (const s of M.screens.values()) s.meshes.forEach((m) => skip.add(m));
+  for (const list of Object.values(M.overlays)) list.forEach((o) => o.traverse((m) => skip.add(m)));
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(), groups = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || skip.has(o) || o.isSkinnedMesh || o.isInstancedMesh || Array.isArray(o.material) || o.userData.product || o.morphTargetInfluences) return;
+    for (let p = o; p && p !== root; p = p.parent) if (!p.visible) return;
+    const g = o.geometry, key = `${o.material.uuid}|${Object.keys(g.attributes).sort().join(",")}|${!!g.index}`;
+    if (!groups.has(key)) groups.set(key, []); groups.get(key).push(o);
+  });
+  let before = 0, after = 0;
+  for (const list of groups.values()) {
+    before += list.length;
+    if (list.length < 2) { after += list.length; continue; }
+    for (let i = 0; i < list.length; i += 300) {
+      const part = list.slice(i, i + 300), m4 = new THREE.Matrix4();
+      const geos = part.map((m) => m.geometry.clone().applyMatrix4(m4.multiplyMatrices(inv, m.matrixWorld)));
+      const merged = geos.length > 1 ? mergeGeometries(geos, false) : null; geos.forEach((g) => g.dispose());
+      if (!merged) { after += part.length; continue; }
+      const mesh = new THREE.Mesh(merged, part[0].material); mesh.name = "batch"; mesh.userData.batch = part.length;
+      root.add(mesh); for (const m of part) m.removeFromParent();
+      after++;
+    }
+  }
+  M.batched = { before, after };
+}
 
 // ---------------------------------------------------------------- walking: floors, walls, small steps only
 const ray = new THREE.Raycaster();

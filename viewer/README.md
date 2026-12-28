@@ -34,7 +34,10 @@ Netlify, GitHub Pages, your school's server); the reference server in [`../serve
   server (format in [docs/FORMAT.md](../docs/FORMAT.md#products-stores)). Each product appears in its place on the
   shelves with a price tag; walk up and tap it (or press E) for a card with **Buy**, and optionally **Ask about it**
   and **Try on**, all links to the seller's own pages. The viewer takes no order or payment and keeps nothing. The free
-  sample store: `buildings/standard_store.products.json` (made-up goods; Buy opens `checkout-demo.html`).
+  sample store: `buildings/standard_store.products.json` (made-up goods; Buy opens `checkout-demo.html`). In a mall,
+  `"shops"` gives each shop unit its own seller's catalogue, so every tenant runs their own shelves.
+- **Big buildings:** meshes that share a material are merged after loading (a supermarket's ~10,000 shelf and goods
+  meshes become a few dozen draw calls), so they run on phones.
 - **server:** `"auto"` (the reference server on the same site), `"wss://your-server/rt"` (your own server speaking
   [nimit-rt/1](../docs/PROTOCOL.md); the viewer adds `/<room>`), or `""` (solo: no live sharing).
 - `powered_by: false` hides the "Building by Nimit" credit.
